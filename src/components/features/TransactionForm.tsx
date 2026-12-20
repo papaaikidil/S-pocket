@@ -42,13 +42,15 @@ export function TransactionForm({ editId, initialType = 'expense', onDone }: Pro
   const catFor = (type: TxType) =>
     type === 'transfer'
       ? ''
-      : mostUsed(state, (t) => t.categoryId, (t) => t.type === type, (id) => state.categories.some((c) => c.id === id && c.type === type && !c.archived))
+      : mostUsed(state, (t) => t.categoryId, (t) => t.type === type, (id) => state.categories.some((c) => c.id === id && c.type === type && !c.archived)) ||
+        (state.categories.find((c) => c.type === type && !c.archived)?.id ?? '')
 
   const [type, setType] = useState<TxType>(editing?.type ?? initialType)
   const [amount, setAmount] = useState(editing?.amount ?? 0)
   const [categoryId, setCategoryId] = useState(editing?.categoryId ?? catFor(initialType))
   const [walletId, setWalletId] = useState(
-    editing?.walletId ?? mostUsed(state, (t) => t.walletId, (t) => t.type !== 'transfer', (id) => walletsActive.some((w) => w.id === id)) ?? walletsActive[0]?.id ?? '',
+    editing?.walletId ??
+      (mostUsed(state, (t) => t.walletId, (t) => t.type !== 'transfer', (id) => walletsActive.some((w) => w.id === id)) || (walletsActive[0]?.id ?? '')),
   )
   const [toWalletId, setToWalletId] = useState(editing?.toWalletId ?? '')
   const [date, setDate] = useState(toDateInput(editing ? new Date(editing.date) : new Date()))

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Database, Eye, Moon, RotateCcw } from 'lucide-react'
+import { Database, Eye, FlaskConical, Moon, Trash2 } from 'lucide-react'
 import { repository } from '../services/repository'
 import { usePrefs, type ThemePref } from '../context/PrefsContext'
 import { useToast } from '../context/ToastContext'
@@ -13,7 +13,7 @@ import { APP_VERSION } from './MorePage'
 export default function SettingsPage() {
   const { theme, setTheme, hideBalance, setHideBalance } = usePrefs()
   const toast = useToast()
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState<null | 'demo' | 'reset'>(null)
   return (
     <div>
       <PageHeader title="Pengaturan" back="/lainnya" />
@@ -34,13 +34,22 @@ export default function SettingsPage() {
         </Card>
         <Card>
           <div className="flex items-center gap-2 font-bold"><Database size={18} /> Data</div>
-          <p className="mb-3 mt-1 text-sm text-muted">Data di versi ini adalah data contoh. Kembalikan ke kondisi awal kapan saja.</p>
-          <Button variant="outline" icon={<RotateCcw size={18} />} onClick={() => setConfirm(true)}>Kembalikan Data Contoh</Button>
+          <p className="mb-3 mt-1 text-sm text-muted">
+            {repository.mode === 'local'
+              ? 'Datamu tersimpan di perangkat ini dan tetap ada setelah aplikasi ditutup. Tetap unduh backup berkala, karena menghapus data browser akan menghapusnya.'
+              : 'Penyimpanan perangkat tidak tersedia, jadi data hanya sementara. Unduh backup agar tidak hilang.'}
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="outline" icon={<FlaskConical size={18} />} onClick={() => setConfirm('demo')}>Muat Data Contoh</Button>
+            <Button variant="outline" icon={<Trash2 size={18} />} onClick={() => setConfirm('reset')}>Hapus Semua Data</Button>
+          </div>
         </Card>
         <p className="text-center text-xs text-muted">S-pocket v{APP_VERSION}</p>
       </div>
-      <ConfirmDialog open={confirm} icon={RotateCcw} tone="primary" title="Kembalikan data contoh?" text="Semua perubahan yang kamu buat akan hilang dan data kembali ke contoh awal." confirmLabel="Kembalikan"
-        onConfirm={() => { repository.reset(); setConfirm(false); toast('Data contoh dikembalikan.') }} onCancel={() => setConfirm(false)} />
+      <ConfirmDialog open={confirm === 'demo'} icon={FlaskConical} tone="primary" title="Muat data contoh?" text="Semua data yang ada sekarang akan diganti dengan data contoh. Unduh backup dulu jika datamu penting." confirmLabel="Muat Contoh"
+        onConfirm={() => { repository.loadDemo(); setConfirm(null); toast('Data contoh dimuat.') }} onCancel={() => setConfirm(null)} />
+      <ConfirmDialog open={confirm === 'reset'} icon={Trash2} tone="danger" title="Hapus semua data?" text="Semua transaksi, anggaran, dan target akan dihapus permanen dari perangkat ini dan tidak bisa dikembalikan, kecuali kamu punya file backup." confirmLabel="Hapus Semua"
+        onConfirm={() => { repository.reset(); setConfirm(null); toast('Semua data dihapus.') }} onCancel={() => setConfirm(null)} />
     </div>
   )
 }

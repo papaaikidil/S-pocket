@@ -1,8 +1,9 @@
 # S-pocket
 
-Aplikasi keuangan pribadi berbasis PWA. **Status: tahap UI (frontend) selesai; belum ada backend atau penyimpanan permanen.**
+Aplikasi keuangan pribadi berbasis PWA. **Status: UI selesai dan data tersimpan permanen di perangkat (IndexedDB). Belum ada backup Google Drive, lisensi, atau mode offline penuh.**
 
-## Yang sudah berfungsi (interaktif, dengan data contoh)
+## Yang sudah berfungsi
+- Data tersimpan di IndexedDB (Dexie) dan bertahan setelah aplikasi ditutup. Pengguna baru mulai dari data kosong; ada tombol Muat Data Contoh dan Hapus Semua Data di Pengaturan. Jika IndexedDB tidak tersedia, aplikasi memakai mode memori dan memberi tahu pengguna.
 - Beranda, Transaksi, Laporan, Lainnya, plus Dompet, Kategori, Anggaran, Target Tabungan, Backup, Pengaturan, Profil.
 - Tambah / ubah / hapus transaksi (pemasukan, pengeluaran, transfer) dengan validasi.
   Edit = reversal + entri baru; hapus = pembatalan yang bisa diurungkan. Riwayat tetap tersimpan.
@@ -13,7 +14,7 @@ Aplikasi keuangan pribadi berbasis PWA. **Status: tahap UI (frontend) selesai; b
 - Tema terang/gelap/sistem, sembunyikan saldo, `prefers-reduced-motion`, responsif HP → desktop.
 
 ## Yang BELUM ada (jangan dianggap selesai)
-- Penyimpanan permanen: data masih **mock di memori** (hilang saat dimuat ulang). Lihat `src/services/repository.ts`.
+- Data hanya ada di perangkat itu: menghapus data browser atau ganti HP menghilangkannya. Backup JSON manual tersedia sampai backup Drive jadi.
 - Backup/sinkronisasi Google Drive, login Google, OCR struk (tombol Scan Struk baru memilih foto), sistem lisensi.
 - Service worker / mode offline penuh (hanya manifest PWA yang tersedia).
 
@@ -23,7 +24,7 @@ src/
   types/        tipe data
   lib/          logika murni: finance, dates, format, validation, backup (diuji)
   data/         data contoh (seed)
-  services/     repository (satu-satunya pintu akses data)
+  services/     repository: memoryRepository (aturan bisnis), localRepository (IndexedDB)
   hooks/ context/ components/ pages/
 docs/design/    acuan desain UI
 ```
@@ -38,5 +39,4 @@ npm run build      # type-check + build produksi
 Tidak ada secret atau variabel lingkungan yang dibutuhkan pada tahap ini.
 
 ## Langkah berikutnya
-Ganti `MockRepository` dengan penyimpanan lokal (IndexedDB/Dexie) di balik antarmuka `Repository` yang sama,
-lalu backup Google Drive dan lisensi. UI tidak perlu diubah.
+Backup Google Drive (appdata) dengan sinkron otomatis saat online, service worker untuk offline penuh, lalu lisensi.

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { MockRepository } from './repository'
+import { MemoryRepository } from './memoryRepository'
 import { createSeed } from '../data/seed'
 import { sumFlow, totalBalance, goalSaved } from '../lib/finance'
 import { BackupError, parseBackup } from '../lib/backup'
 import type { TransactionInput } from '../types'
 
 const NOW = new Date(2026, 11, 21, 12, 0)
-let repo: MockRepository
+let repo: MemoryRepository
 beforeEach(() => {
-  repo = new MockRepository(() => createSeed(NOW))
+  repo = new MemoryRepository(() => createSeed(NOW))
 })
 
 const expense = (amount: number): TransactionInput => ({
@@ -92,7 +92,7 @@ describe('master data', () => {
 describe('backup', () => {
   it('ekspor lalu impor menghasilkan data yang sama', () => {
     const json = repo.exportData()
-    const other = new MockRepository(() => createSeed(NOW))
+    const other = new MemoryRepository(() => createSeed(NOW))
     other.addTransaction(expense(1234))
     other.importData(json)
     expect(other.getState().transactions).toEqual(repo.getState().transactions)

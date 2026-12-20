@@ -86,7 +86,7 @@ export default function BackupPage() {
 
         <p className="flex items-start gap-2 rounded-2xl bg-peach/60 p-3 text-xs text-muted">
           <Info size={16} className="mt-0.5 shrink-0" />
-          Di versi ini data masih berupa data contoh yang disimpan sementara di memori dan akan kembali ke contoh saat halaman dimuat ulang. Unduh backup jika ingin menyimpannya.
+          Datamu tersimpan di perangkat ini. Karena menghapus data browser atau mengganti HP akan menghilangkannya, unduh backup secara berkala sampai backup Google Drive tersedia.
         </p>
       </div>
 

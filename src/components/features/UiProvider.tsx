@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { UiContext, type UiApi } from '../../context/UiContext'
+import { useToast } from '../../context/ToastContext'
+import { repository } from '../../services/repository'
 import { Overlay } from '../ui/Overlay'
 import { TransactionForm } from './TransactionForm'
 import { TransactionDetail } from './TransactionDetail'
@@ -14,6 +16,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [notifOpen, setNotifOpen] = useState(false)
   const keyRef = useRef(1)
+  const toast = useToast()
+
+  // Kegagalan penyimpanan ke perangkat harus terlihat oleh pengguna, bukan diam-diam.
+  useEffect(() => repository.subscribeErrors((m) => toast(m, { kind: 'error' })), [toast])
 
   // Isi jendela dipertahankan selama animasi keluar berjalan.
   const lastForm = useRef<FormSheet | null>(null)
