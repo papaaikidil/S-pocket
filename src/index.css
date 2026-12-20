@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Design tokens (Modern Pastel Finance) ---------- */
+:root {
+  --bg: #FFF9F3;
+  --card: #FFFFFF;
+  --primary: #8D4654;        /* Primary maroon */
+  --primary-soft: #B97883;   /* Soft maroon */
+  --accent: #8D4654;         /* warna teks aksen di atas latar */
+  --peach: #F8DED2;
+  --orange: #F4A66A;
+  --yellow: #F8D979;
+  --ink: #30272A;
+  --muted: #93878A;
+  --line: #F0E7E2;
+  --income: #3F8F5F;
+  --income-bg: #E5F3EA;
+  --expense: #C8465A;
+  --expense-bg: #FBE4E7;
+  --transfer: #C77A2E;
+  --transfer-bg: #FCEBD9;
+  --hero-from: #8D4654;
+  --hero-to: #AA6471;
+  --shadow: 0 2px 14px rgba(141, 70, 84, 0.07);
+  --overlay: rgba(48, 39, 42, 0.42);
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --field: #FFF9F3;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #1B1517;
+  --card: #261E21;
+  --primary: #A9525F;
+  --primary-soft: #C98592;
+  --accent: #E8A8B3;
+  --peach: #3A2A2C;
+  --orange: #F4A66A;
+  --yellow: #F8D979;
+  --ink: #F6EDEA;
+  --muted: #AFA0A3;
+  --line: #3A2F32;
+  --income: #6CC58F;
+  --income-bg: #1F3328;
+  --expense: #F0828F;
+  --expense-bg: #3C2227;
+  --transfer: #F4A66A;
+  --transfer-bg: #3A2C1D;
+  --hero-from: #7A3A48;
+  --hero-to: #96505E;
+  --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --nav-bg: rgba(38, 30, 33, 0.94);
+  --field: #1F1819;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-peach: var(--peach);
+  --color-orange: var(--orange);
+  --color-yellow: var(--yellow);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-income: var(--income);
+  --color-income-bg: var(--income-bg);
+  --color-expense: var(--expense);
+  --color-expense-bg: var(--expense-bg);
+  --color-transfer: var(--transfer);
+  --color-transfer-bg: var(--transfer-bg);
+  --color-field: var(--field);
+  --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-card: 20px;
+  --shadow-soft: var(--shadow);
+}
+
+@layer base {
+html, body, #root { min-height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary-soft); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* ---------- Animasi: hanya transform & opacity (ringan di HP kelas menengah) ---------- */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes page-slide { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-out { from { transform: translateY(var(--drag, 0px)); } to { transform: translateY(100%); } }
+@keyframes modal-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes modal-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.96); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px); } }
+@keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: none; opacity: 1; } }
+
+.anim-page-fade { animation: page-fade 200ms var(--ease-out) backwards; }
+.anim-page-slide { animation: page-slide 240ms var(--ease-out) backwards; }
+.anim-overlay-in { animation: overlay-in 220ms ease-out backwards; }
+.anim-overlay-out { animation: overlay-out 160ms ease-in both; }
+.anim-sheet-in { animation: sheet-in 280ms var(--ease-out) backwards; }
+.anim-sheet-out { animation: sheet-out 200ms var(--ease-in) both; }
+.anim-modal-in { animation: modal-in 250ms var(--ease-out) backwards; }
+.anim-modal-out { animation: modal-out 160ms var(--ease-in) both; }
+.anim-toast-in { animation: toast-in 220ms var(--ease-out) backwards; }
+.anim-toast-out { animation: toast-out 160ms var(--ease-in) both; }
+.anim-pulse { animation: pulse-soft 1.4s ease-in-out infinite; }
+.anim-pop { animation: pop 320ms var(--ease-out) both; }
+
+/* Di layar lebar, sheet tampil sebagai jendela di tengah */
+@media (min-width: 1024px) {
+  .anim-sheet-in { animation-name: modal-in; animation-duration: 250ms; }
+  .anim-sheet-out { animation-name: modal-out; animation-duration: 160ms; }
+}
+
+/* Respons sentuhan */
+.press { transition: transform 140ms var(--ease-out), background-color 140ms, opacity 140ms; }
+.press:active { transform: scale(0.97); }
+.press-card:active { transform: scale(0.985); background-color: color-mix(in srgb, var(--card) 92%, var(--peach)); }
+
+/* Progress bar: animasi lewat transform (bukan width) */
+.bar-fill { transform-origin: left center; transition: transform 700ms var(--ease-out); will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .anim-page-slide, .anim-sheet-in, .anim-modal-in, .anim-toast-in { animation-name: page-fade; }
+  .press:active, .press-card:active { transform: none; }
+}
+
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: none; } }
+.bar-grow { transform-box: fill-box; transform-origin: bottom; animation: bar-grow 600ms var(--ease-out) backwards; }
+@keyframes draw-fade { from { opacity: 0; } to { opacity: 1; } }
+.chart-fade { animation: draw-fade 500ms ease-out backwards; }

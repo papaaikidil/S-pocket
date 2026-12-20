@@ -1,0 +1,52 @@
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { UiContext, type UiApi } from '../../context/UiContext'
+import { Overlay } from '../ui/Overlay'
+import { TransactionForm } from './TransactionForm'
+import { TransactionDetail } from './TransactionDetail'
+import { Notifications } from './Notifications'
+import type { TxType } from '../../types'
+
+interface FormSheet { key: number; editId?: string; type?: TxType }
+
+/** Menyediakan jendela global: tambah/ubah transaksi, detail transaksi, notifikasi. */
+export function UiProvider({ children }: { children: ReactNode }) {
+  const [form, setForm] = useState<FormSheet | null>(null)
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [notifOpen, setNotifOpen] = useState(false)
+  const keyRef = useRef(1)
+
+  // Isi jendela dipertahankan selama animasi keluar berjalan.
+  const lastForm = useRef<FormSheet | null>(null)
+  if (form) lastForm.current = form
+  const lastDetail = useRef<string | null>(null)
+  if (detailId) lastDetail.current = detailId
+
+  const api = useMemo<UiApi>(
+    () => ({
+      openAdd: (type) => setForm({ key: keyRef.current++, type }),
+      openEdit: (id) => setForm({ key: keyRef.current++, editId: id }),
+      openDetail: (id) => setDetailId(id),
+      openNotifications: () => setNotifOpen(true),
+    }),
+    [],
+  )
+  const closeForm = useCallback(() => setForm(null), [])
+  const closeDetail = useCallback(() => setDetailId(null), [])
+  const closeNotif = useCallback(() => setNotifOpen(false), [])
+
+  const f = lastForm.current
+  return (
+    <UiContext.Provider value={api}>
+      {children}
+      <Overlay open={!!form} onClose={closeForm} title={f?.editId ? 'Ubah Transaksi' : 'Tambah Transaksi'}>
+        {f && <TransactionForm key={f.key} editId={f.editId} initialType={f.type} onDone={closeForm} />}
+      </Overlay>
+      <Overlay open={!!detailId} onClose={closeDetail} title="Detail Transaksi">
+        {lastDetail.current && <TransactionDetail id={lastDetail.current} onClose={closeDetail} />}
+      </Overlay>
+      <Overlay open={notifOpen} onClose={closeNotif} title="Notifikasi">
+        <Notifications onClose={closeNotif} />
+      </Overlay>
+    </UiContext.Provider>
+  )
+}
