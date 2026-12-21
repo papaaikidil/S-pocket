@@ -7,9 +7,9 @@ export class DriveError extends Error {
   constructor(message: string, readonly status: number) {
     super(message)
   }
-  /** Token ditolak/kedaluwarsa: perlu masuk ulang. */
+  /** Hanya 401 = token ditolak/kedaluwarsa. 403 berarti hal lain (API belum diaktifkan, izin kurang) dan harus tampil apa adanya. */
   get isAuth() {
-    return this.status === 401 || this.status === 403
+    return this.status === 401
   }
 }
 
@@ -29,7 +29,8 @@ async function check(res: Response): Promise<Response> {
   } catch {
     /* abaikan */
   }
-  throw new DriveError(detail || `Google Drive menolak permintaan (kode ${res.status}).`, res.status)
+  const hint = res.status === 403 ? ' Pastikan Google Drive API sudah diaktifkan di proyek Google Cloud dan izin folder data aplikasi sudah dicentang saat login.' : ''
+  throw new DriveError((detail || `Google Drive menolak permintaan (kode ${res.status}).`) + hint, res.status)
 }
 
 /** Klien Google Drive minimal untuk satu berkas backup di appDataFolder. */

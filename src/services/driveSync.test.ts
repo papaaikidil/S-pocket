@@ -144,6 +144,31 @@ describe('DriveSync', () => {
     await vi.waitFor(() => expect(t.sync.getState().status).toBe('needs-login'))
   })
 
+  it('403 dari Drive (mis. API belum aktif) tampil sebagai error, bukan "masuk ulang"', async () => {
+    const t = setup()
+    await t.sync.connect()
+    t.drive.api.find.mockRejectedValueOnce(new DriveError('Drive API has not been used', 403))
+    t.repo.updateProfile({ name: 'Q' })
+    t.timers.at(-1)!()
+    await vi.waitFor(() => expect(t.sync.getState().status).toBe('error'))
+    expect(t.sync.getState().error).toContain('Drive API')
+  })
+
+  it('percobaan diam-diam dibatasi: tidak mengulang tiap ketukan', async () => {
+    const auth: Auth = { request: vi.fn(async (interactive: boolean) => { if (!interactive) throw new AuthError('x', 'blocked'); return { accessToken: 't', expiresAt: Date.now() + 3_600_000 } }), revoke: vi.fn(async () => undefined) }
+    const t = setup({ auth })
+    await t.sync.connect()
+    // simulasi aplikasi dibuka ulang: token hilang
+    const sync2 = new DriveSync({ repo: t.repo, drive: t.drive.api as never, auth, store: { getItem: (k) => t.mem.get(k) ?? null, setItem: (k, v) => void t.mem.set(k, v), removeItem: () => undefined }, setTimer: () => 1, clearTimer: () => undefined })
+    sync2.start()
+    ;(auth.request as ReturnType<typeof vi.fn>).mockClear()
+    await sync2.resume(false)
+    await sync2.resume(false)
+    await sync2.resume(false)
+    expect(auth.request).toHaveBeenCalledTimes(1)
+    expect(sync2.getState().status).toBe('needs-login')
+  })
+
   it('login dibatalkan pengguna: tetap terputus tanpa pesan error', async () => {
     const auth: Auth = { request: vi.fn(async () => { throw new AuthError('x', 'cancelled') }), revoke: vi.fn(async () => undefined) }
     const t = setup({ auth })

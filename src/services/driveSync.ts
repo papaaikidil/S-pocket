@@ -65,6 +65,7 @@ export class DriveSync {
   private timer: unknown = null
   private running = false
   private importing = false
+  private silentAt = 0
   private rerun = false
   private unsubRepo: (() => void) | null = null
   private store: Store
@@ -119,6 +120,12 @@ export class DriveSync {
   /** Dipanggil dari ketukan apa pun jika token habis; mencoba tanpa jendela, lalu dengan jendela. */
   async resume(interactive: boolean): Promise<void> {
     if (!this.p.connected || this.tokenValid()) return
+    if (!interactive) {
+      // Percobaan diam-diam bisa membuka popup yang diblokir browser: batasi agar tidak mengganggu pada tiap ketukan.
+      const t = this.deps.now()
+      if (this.silentAt && t - this.silentAt < 5 * 60_000) return
+      this.silentAt = t
+    }
     try {
       this.token = await this.d.auth.request(interactive)
     } catch (e) {
