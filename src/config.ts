@@ -18,3 +18,6 @@ export const LICENSE_API: string = (
 export const LICENSE_PUBLIC_KEY: string =
   (import.meta.env.VITE_LICENSE_PUBLIC_KEY as string | undefined) ??
   '{"kty":"EC","crv":"P-256","x":"1O1DOwhqUHiHCgjcNYBqrsP7oMctJpYL5EJuQKwm6t0","y":"FxP85Fev6B2hJiRmGP3GAhxD8MGFWhCuzIQge8Uu0_A"}'
+
+/** Perantara OAuth (login jangka panjang) memakai server yang sama dengan lisensi. */
+export const OAUTH_API: string = LICENSE_API

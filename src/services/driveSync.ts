@@ -95,7 +95,11 @@ export class DriveSync {
   start() {
     this.unsubRepo ??= this.d.repo.subscribe(() => this.onRepoChange())
     if (this.p.connected && this.p.dirty) this.schedule()
-    if (this.p.connected && !this.token) this.set({ status: 'needs-login' })
+    if (this.p.connected && !this.token) {
+      // Izin jangka panjang diperbarui diam-diam (tanpa jendela). Hanya bila gagal baru minta masuk ulang.
+      this.set({ status: 'needs-login' })
+      void this.resume(false)
+    }
   }
   stop() {
     this.unsubRepo?.()
@@ -119,13 +123,11 @@ export class DriveSync {
   /** Dipanggil dari ketukan apa pun jika token habis; mencoba tanpa jendela, lalu dengan jendela. */
   async resume(interactive: boolean): Promise<void> {
     if (!this.p.connected || this.tokenValid()) return
-    // Login ulang HANYA atas ketukan pengguna di tombol "Masuk Ulang". Percobaan diam-diam membuka jendela
-    // Google yang berkedip di tengah pemakaian, jadi tidak pernah dilakukan otomatis.
-    if (!interactive) return
+    // interactive=false hanya memperbarui izin yang tersimpan di perangkat: tidak pernah membuka jendela Google.
     try {
       this.token = await this.d.auth.request(interactive)
     } catch (e) {
-      if (e instanceof AuthError && !interactive) return this.set({ status: 'needs-login' })
+      if (!interactive) return this.silentFailed(e)
       return this.fail(e)
     }
     if (this.s.status === 'choose') return
@@ -173,8 +175,14 @@ export class DriveSync {
     if (!this.p.connected || this.s.status === 'choose') return
     if (this.running) { this.rerun = true; return }
     if (!this.deps.isOnline()) return this.set({ status: 'offline' })
-    // Token habis: jangan membuka jendela Google sendiri. Menunggu pengguna menekan "Masuk Ulang"; perubahan tetap aman di perangkat.
-    if (!this.tokenValid()) return this.set({ status: 'needs-login' })
+    // Token habis: perbarui diam-diam dari izin jangka panjang. Jendela Google tidak pernah dibuka dari sini.
+    if (!this.tokenValid()) {
+      try {
+        this.token = await this.d.auth.request(false)
+      } catch (e) {
+        return this.silentFailed(e)
+      }
+    }
     this.running = true
     this.set({ status: 'syncing', error: null })
     try {
@@ -260,7 +268,7 @@ export class DriveSync {
     if (!this.p.connected) return
     this.p.dirty = true
     this.save()
-    if (this.s.status !== 'choose' && this.s.status !== 'syncing') this.set({ status: this.deps.isOnline() ? (this.tokenValid() ? 'pending' : 'needs-login') : 'offline' })
+    if (this.s.status !== 'choose' && this.s.status !== 'syncing') this.set({ status: this.deps.isOnline() ? (this.tokenValid() ? 'pending' : 'pending') : 'offline' })
     this.schedule()
   }
 
@@ -278,8 +286,14 @@ export class DriveSync {
   }
 
   private async ensureToken(): Promise<string> {
-    if (!this.tokenValid()) this.token = await this.d.auth.request(true)
+    if (!this.tokenValid()) this.token = await this.d.auth.request(false)
     return this.token!.accessToken
+  }
+  /** Gagal memperbarui izin tanpa jendela: perlu masuk ulang (AuthError) atau hanya sedang tidak ada koneksi/server. */
+  private silentFailed(e: unknown) {
+    if (e instanceof AuthError) return this.set({ status: 'needs-login', error: null })
+    const offline = !this.deps.isOnline() || e instanceof TypeError
+    this.set({ status: offline ? 'offline' : 'error', error: offline ? null : e instanceof Error ? e.message : 'Gagal memperbarui izin Google.' })
   }
   private tokenValid() {
     return !!this.token && this.token.expiresAt - 60_000 > this.deps.now()

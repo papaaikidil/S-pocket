@@ -38,3 +38,16 @@ Semua memakai header `Authorization: Bearer <ADMIN_TOKEN>`.
 - Kunci PRIVATE hanya ada di secret Cloudflare. Kunci PUBLIC di aplikasi hanya bisa memeriksa tanda tangan.
 - Repo ini publik, jadi pemeriksaan di aplikasi bisa dibongkar oleh orang yang paham kode. Itu batas penegakan sisi-klien; pengaman yang sebenarnya adalah tiket yang hanya bisa diterbitkan server dan kode yang terikat satu perangkat.
 - Tambahkan aturan Rate Limiting di dashboard Cloudflare untuk `/v1/*` agar kode tidak bisa ditebak beruntun.
+
+## Login Google jangka panjang (backup tanpa jendela)
+
+Worker ini juga menjadi perantara OAuth Google (`/oauth/exchange`, `/oauth/refresh`, `/oauth/revoke`).
+Tidak ada token pengguna yang disimpan di server; refresh token hanya disimpan di perangkat pengguna.
+
+1. Google Cloud → OAuth client S-pocket: **reset Client Secret** (jangan pernah menaruhnya di repo atau chat).
+2. Cloudflare → Worker `s-pocket-license` → Settings → **Variables and Secrets** (bagian atas, bukan Build): tambah
+   `GOOGLE_CLIENT_SECRET` bertipe **Secret**. (`GOOGLE_CLIENT_ID` sudah ada di `wrangler.jsonc`.)
+3. Google Auth Platform → Audience: ubah status dari *Testing* ke **In production**
+   (di status Testing, izin jangka panjang kedaluwarsa tiap 7 hari).
+4. Cek `/health`: harus menampilkan `"oauthConfigured":true`.
+5. Di aplikasi, ketuk **Masuk Ulang** satu kali agar izin jangka panjang tersimpan.

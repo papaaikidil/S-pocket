@@ -221,6 +221,62 @@ describe('kunci otomatis dan halaman admin', () => {
   })
 })
 
+describe('perantara OAuth Google', () => {
+  const ORIGIN = 'https://app.test'
+  const setupOauth = (configured = true, google: (url: string, init?: RequestInit) => Promise<Response> = async () => new Response('{}')) => {
+    const store = new MemoryStore()
+    const e: Env = { DB: undefined as never, ADMIN_TOKEN: 'x', ALLOWED_ORIGINS: ORIGIN, ...(configured ? { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec' } : {}) }
+    const calls: Array<{ url: string; body: URLSearchParams }> = []
+    const fetchFn = async (url: string, init?: RequestInit) => { calls.push({ url, body: new URLSearchParams(String(init?.body)) }); return google(url, init) }
+    const call = async (path: string, body: unknown, origin: string | null = ORIGIN) => {
+      const res = await handle(new Request(`https://lic.test${path}`, { method: 'POST', headers: origin ? { Origin: origin } : {}, body: JSON.stringify(body) }), e, store, T0, fetchFn)
+      return { status: res.status, body: (await res.json()) as Record<string, any> }
+    }
+    return { call, calls }
+  }
+  const ok = (o: object) => async () => new Response(JSON.stringify(o), { status: 200 })
+
+  it('tukar kode: menambahkan secret di server dan mengembalikan refresh token', async () => {
+    const t = setupOauth(true, ok({ access_token: 'AT', expires_in: 3599, refresh_token: 'RT1234567890' }))
+    const r = await t.call('/oauth/exchange', { code: 'kode-otorisasi-123' })
+    expect(r.body).toEqual({ accessToken: 'AT', expiresIn: 3599, refreshToken: 'RT1234567890' })
+    expect(t.calls[0]!.body.get('client_secret')).toBe('sec')
+    expect(t.calls[0]!.body.get('redirect_uri')).toBe('postmessage')
+    expect(t.calls[0]!.body.get('grant_type')).toBe('authorization_code')
+  })
+  it('refresh: hanya mengembalikan access token baru', async () => {
+    const t = setupOauth(true, ok({ access_token: 'AT2', expires_in: 3599 }))
+    const r = await t.call('/oauth/refresh', { refreshToken: 'RT1234567890' })
+    expect(r.body).toEqual({ accessToken: 'AT2', expiresIn: 3599 })
+    expect(t.calls[0]!.body.get('grant_type')).toBe('refresh_token')
+  })
+  it('izin berakhir (invalid_grant) → expired', async () => {
+    const t = setupOauth(true, async () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 }))
+    const r = await t.call('/oauth/refresh', { refreshToken: 'RT1234567890' })
+    expect(r.status).toBe(400)
+    expect(r.body.error).toBe('expired')
+  })
+  it('Google tidak terjangkau → 502, bukan crash', async () => {
+    const t = setupOauth(true, async () => { throw new TypeError('x') })
+    expect((await t.call('/oauth/refresh', { refreshToken: 'RT1234567890' })).status).toBe(502)
+  })
+  it('tanpa secret → 501; /health menunjukkan belum dikonfigurasi', async () => {
+    const t = setupOauth(false)
+    expect((await t.call('/oauth/refresh', { refreshToken: 'RT1234567890' })).status).toBe(501)
+  })
+  it('menolak asal yang tidak diizinkan atau tanpa Origin', async () => {
+    const t = setupOauth()
+    expect((await t.call('/oauth/refresh', { refreshToken: 'RT1234567890' }, 'https://jahat.test')).status).toBe(403)
+    expect((await t.call('/oauth/refresh', { refreshToken: 'RT1234567890' }, null)).status).toBe(403)
+    expect(t.calls).toHaveLength(0)
+  })
+  it('revoke meneruskan ke Google', async () => {
+    const t = setupOauth()
+    expect((await t.call('/oauth/revoke', { token: 'RT1234567890' })).status).toBe(200)
+    expect(t.calls[0]!.url).toContain('/revoke')
+  })
+})
+
 describe('CORS', () => {
   it('hanya origin yang diizinkan', async () => {
     const { call } = setup()

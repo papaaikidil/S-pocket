@@ -154,12 +154,49 @@ async function admin(req: Request, url: URL, env: Env, store: Store, now: number
   return { license: await store.get(code) }
 }
 
-export async function handle(req: Request, env: Env, store: Store, now = Date.now()): Promise<Response> {
+type FetchFn = (input: string, init?: RequestInit) => Promise<Response>
+
+/**
+ * Perantara OAuth Google. Client Secret hanya ada di sini; token pengguna TIDAK disimpan,
+ * hanya diteruskan ke perangkat pengguna (refresh token disimpan di perangkat itu sendiri).
+ */
+async function oauth(kind: 'exchange' | 'refresh' | 'revoke', body: Json, env: Env, fetchFn: FetchFn): Promise<Json> {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(501, 'not_configured', 'Login jangka panjang belum diaktifkan di server.')
+  if (kind === 'revoke') {
+    const token = str(body.token, 10, 4096, 'Token')
+    await fetchFn('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }) }).catch(() => undefined)
+    return { ok: true }
+  }
+  const form = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET })
+  if (kind === 'exchange') {
+    form.set('grant_type', 'authorization_code')
+    form.set('code', str(body.code, 10, 4096, 'Kode'))
+    form.set('redirect_uri', 'postmessage')
+  } else {
+    form.set('grant_type', 'refresh_token')
+    form.set('refresh_token', str(body.refreshToken, 10, 4096, 'Token'))
+  }
+  let res: Response
+  try {
+    res = await fetchFn('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form })
+  } catch {
+    throw new HttpError(502, 'upstream', 'Tidak bisa menghubungi Google. Coba lagi.')
+  }
+  const d = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string; scope?: string }
+  if (!res.ok || !d.access_token) {
+    // invalid_grant = izin dicabut atau kedaluwarsa: pengguna harus masuk ulang.
+    if (d.error === 'invalid_grant') throw new HttpError(400, 'expired', 'Izin Google berakhir. Masuk ulang diperlukan.')
+    throw new HttpError(502, 'upstream', 'Google menolak permintaan login.')
+  }
+  return { accessToken: d.access_token, expiresIn: d.expires_in ?? 3600, ...(d.refresh_token ? { refreshToken: d.refresh_token } : {}) }
+}
+
+export async function handle(req: Request, env: Env, store: Store, now = Date.now(), fetchFn: FetchFn = (i, o) => fetch(i, o)): Promise<Response> {
   const cors = corsHeaders(req, env)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   const url = new URL(req.url)
   try {
-    if (url.pathname === '/health') return json({ ok: true, adminConfigured: !!env.ADMIN_TOKEN, adminTokenLength: (env.ADMIN_TOKEN ?? '').length }, 200, cors)
+    if (url.pathname === '/health') return json({ ok: true, adminConfigured: !!env.ADMIN_TOKEN, adminTokenLength: (env.ADMIN_TOKEN ?? '').length, oauthConfigured: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) }, 200, cors)
     if (url.pathname === '/' || url.pathname === '/admin') return new Response(adminPage, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' } })
     if (url.pathname === '/admin/public-key' && req.method === 'GET') {
       const a = req.headers.get('Authorization') ?? ''
@@ -170,6 +207,14 @@ export async function handle(req: Request, env: Env, store: Store, now = Date.no
     if (url.pathname.startsWith('/admin/')) return json(await admin(req, url, env, store, now), 200, cors)
     if (req.method !== 'POST') throw new HttpError(405, 'method', 'Metode tidak didukung.')
     const body = await readBody(req)
+    if (url.pathname.startsWith('/oauth/')) {
+      // Hanya dari aplikasi kita (browser selalu menyertakan Origin pada permintaan lintas-situs).
+      const origin = req.headers.get('Origin')
+      if (!origin || !('Access-Control-Allow-Origin' in cors)) throw new HttpError(403, 'forbidden', 'Asal permintaan tidak diizinkan.')
+      const kind = url.pathname.slice('/oauth/'.length)
+      if (kind === 'exchange' || kind === 'refresh' || kind === 'revoke') return json(await oauth(kind, body, env, fetchFn), 200, cors)
+      throw new HttpError(404, 'not_found', 'Tidak ditemukan.')
+    }
     switch (url.pathname) {
       case '/v1/activate': return json(await claim('activate', body, env, store, now), 200, cors)
       case '/v1/refresh': return json(await claim('refresh', body, env, store, now), 200, cors)

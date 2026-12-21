@@ -34,6 +34,10 @@ export interface Env {
   LICENSE_PRIVATE_JWK?: string
   /** Token admin (secret). */
   ADMIN_TOKEN: string
+  /** Client ID OAuth Google (publik). */
+  GOOGLE_CLIENT_ID?: string
+  /** Client Secret OAuth Google (secret). Tanpa ini, login jangka panjang tidak aktif. */
+  GOOGLE_CLIENT_SECRET?: string
   /** Daftar origin yang diizinkan, dipisah koma. */
   ALLOWED_ORIGINS?: string
 }

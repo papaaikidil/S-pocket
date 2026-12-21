@@ -9,6 +9,7 @@
     { "binding": "DB", "database_name": "spocket-license", "database_id": "a4646f10-7ee2-4cf1-aafc-e3638e493657" }
   ],
   "vars": {
+    "GOOGLE_CLIENT_ID": "294647104669-q3fd8q8o971tt1kvufta2n0fki0r2u6p.apps.googleusercontent.com",
     "ALLOWED_ORIGINS": "https://s-pocket.muhammadwildanmaulana95.workers.dev,http://localhost:5173"
   }
 }

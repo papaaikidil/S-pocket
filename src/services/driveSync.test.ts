@@ -158,21 +158,42 @@ describe('DriveSync', () => {
     expect(t.sync.getState().error).toContain('Drive API')
   })
 
-  it('token habis: TIDAK pernah membuka login sendiri; menunggu ketukan Masuk Ulang', async () => {
+  it('token habis + izin jangka panjang masih ada: diperbarui diam-diam (tanpa jendela) lalu backup jalan', async () => {
     const auth: Auth = { request: vi.fn(async () => ({ accessToken: 't', expiresAt: Date.now() + 3_600_000 })), revoke: vi.fn(async () => undefined) }
     const t = setup({ auth })
     await t.sync.connect()
-    // simulasi aplikasi dibuka ulang: token hilang, ada perubahan yang belum dicadangkan
+    const sync2 = new DriveSync({ repo: t.repo, drive: t.drive.api as never, auth, store: { getItem: (k) => t.mem.get(k) ?? null, setItem: (k, v) => void t.mem.set(k, v), removeItem: () => undefined }, setTimer: () => 1, clearTimer: () => undefined })
+    ;(auth.request as ReturnType<typeof vi.fn>).mockClear()
+    sync2.start()
+    await sync2.resume(false)
+    expect(auth.request).toHaveBeenCalled()
+    for (const c of (auth.request as ReturnType<typeof vi.fn>).mock.calls) expect(c[0]).toBe(false)
+    expect(sync2.getState().status).not.toBe('needs-login')
+  })
+
+  it('izin jangka panjang habis: minta masuk ulang, dan HANYA ketukan yang membuka login', async () => {
+    let expired = false
+    const auth: Auth = {
+      request: vi.fn(async (interactive: boolean) => {
+        if (expired && !interactive) throw new AuthError('Perlu masuk ulang.', 'expired')
+        return { accessToken: 't', expiresAt: Date.now() + 3_600_000 }
+      }),
+      revoke: vi.fn(async () => undefined),
+    }
+    const t = setup({ auth })
+    await t.sync.connect()
+    expired = true
+    ;(auth.request as ReturnType<typeof vi.fn>).mockClear()
     const sync2 = new DriveSync({ repo: t.repo, drive: t.drive.api as never, auth, store: { getItem: (k) => t.mem.get(k) ?? null, setItem: (k, v) => void t.mem.set(k, v), removeItem: () => undefined }, setTimer: () => 1, clearTimer: () => undefined })
     sync2.start()
-    ;(auth.request as ReturnType<typeof vi.fn>).mockClear()
     await sync2.resume(false)
     await sync2.backupNow()
-    expect(auth.request).not.toHaveBeenCalled()
     expect(sync2.getState().status).toBe('needs-login')
+    expect((auth.request as ReturnType<typeof vi.fn>).mock.calls.every((c) => c[0] === false)).toBe(true)
+    expired = false
     await sync2.resume(true)
-    expect(auth.request).toHaveBeenCalledTimes(1)
-    expect(auth.request).toHaveBeenCalledWith(true)
+    expect(auth.request).toHaveBeenLastCalledWith(true)
+    expect(sync2.getState().status).not.toBe('needs-login')
   })
 
   it('login dibatalkan pengguna: tetap terputus tanpa pesan error', async () => {
