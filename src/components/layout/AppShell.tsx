@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChartNoAxesColumn, House, Menu, Plus, Receipt, type LucideIcon } from 'lucide-react'
 import { useUi } from '../../context/UiContext'
+import { HOLD_ANIMATION, startAnimationsAfterPaint } from '../../lib/motion'
 
 interface Item { to: string; label: string; icon: LucideIcon; end?: boolean }
 
@@ -103,9 +104,12 @@ function Sidebar() {
 function PageTransition() {
   const { pathname } = useLocation()
   const deep = pathname.split('/').filter(Boolean).length > 1
+  const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  // Animasi halaman baru dimulai setelah halamannya selesai dirender dan digambar, bukan bersamaan dengan render berat.
+  useLayoutEffect(() => startAnimationsAfterPaint(ref.current), [pathname])
   return (
-    <div key={pathname} className={deep ? 'anim-page-slide' : 'anim-page-fade'}>
+    <div ref={ref} key={pathname} style={HOLD_ANIMATION} className={deep ? 'anim-page-slide' : 'anim-page-fade'}>
       <Outlet />
     </div>
   )

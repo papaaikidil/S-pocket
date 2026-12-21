@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
+import { HOLD_ANIMATION, startAnimationsAfterPaint } from '../../lib/motion'
 
 interface OverlayProps {
   open: boolean
@@ -47,12 +48,20 @@ export function Overlay({ open, onClose, variant = 'sheet', title, children }: O
   const lastChildren = useRef(children)
   if (open) lastChildren.current = children
 
+  // Dipasang langsung saat render (tanpa putaran render tambahan lewat effect).
+  if (open && (!mounted || closing)) {
+    setMounted(true)
+    setClosing(false)
+  }
+  const backdropRef = useRef<HTMLDivElement>(null)
+  // Animasi masuk dimulai setelah isi jendela selesai digambar (lihat lib/motion).
+  useLayoutEffect(() => {
+    if (!open || !mounted) return
+    return startAnimationsAfterPaint(backdropRef.current, panelRef.current)
+  }, [open, mounted])
+
   useEffect(() => {
-    if (open) {
-      setMounted(true)
-      setClosing(false)
-      return
-    }
+    if (open) return
     if (!mounted) return
     setClosing(true)
     const t = setTimeout(() => {
@@ -67,7 +76,9 @@ export function Overlay({ open, onClose, variant = 'sheet', title, children }: O
   useEffect(() => {
     if (!open) return
     openCount++
-    document.body.style.overflow = 'hidden'
+    // Mengunci scroll memaksa hitung ulang tata letak seluruh halaman; ditunda sampai animasi masuk selesai
+    // agar frame pertama (yang paling berat) tidak ikut terbebani.
+    const lock = setTimeout(() => { if (openCount > 0) document.body.style.overflow = 'hidden' }, 320)
     const prevFocus = document.activeElement as HTMLElement | null
     panelRef.current?.focus({ preventScroll: true })
 
@@ -81,6 +92,7 @@ export function Overlay({ open, onClose, variant = 'sheet', title, children }: O
     history.pushState({ ...(history.state ?? {}), __overlay: true }, '')
 
     return () => {
+      clearTimeout(lock)
       document.removeEventListener('keydown', onKey)
       const i = stack.indexOf(entry)
       if (i >= 0) stack.splice(i, 1)
@@ -118,6 +130,8 @@ export function Overlay({ open, onClose, variant = 'sheet', title, children }: O
   return (
     <div className={`fixed inset-0 z-50 flex justify-center ${isSheet ? 'items-end lg:items-center' : 'items-center px-5'}`}>
       <div
+        ref={backdropRef}
+        style={HOLD_ANIMATION}
         className={`absolute inset-0 bg-[var(--overlay)] ${closing ? 'anim-overlay-out' : 'anim-overlay-in'}`}
         onClick={() => onCloseRef.current()}
         aria-hidden
@@ -128,7 +142,7 @@ export function Overlay({ open, onClose, variant = 'sheet', title, children }: O
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        style={isSheet ? { transform: 'translateY(var(--drag, 0px))', transition: drag.current ? 'none' : 'transform 200ms var(--ease-out)' } : undefined}
+        style={isSheet ? { ...HOLD_ANIMATION, transform: 'translateY(var(--drag, 0px))', transition: drag.current ? 'none' : 'transform 200ms var(--ease-out)' } : HOLD_ANIMATION}
         className={`relative flex w-full flex-col bg-surface shadow-[0_-8px_40px_rgba(48,39,42,0.18)] outline-none will-change-transform ${
           isSheet
             ? 'max-h-[92dvh] max-w-lg rounded-t-[28px] lg:max-h-[88dvh] lg:rounded-[28px]'

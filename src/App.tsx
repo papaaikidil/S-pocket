@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
 import { Skeleton } from './components/ui/States'
@@ -7,20 +7,46 @@ import TransactionsPage from './pages/TransactionsPage'
 import MorePage from './pages/MorePage'
 
 // Halaman yang lebih jarang dibuka dimuat saat dibutuhkan agar buka-awal cepat di HP.
-const ReportsPage = lazy(() => import('./pages/ReportsPage'))
-const WalletsPage = lazy(() => import('./pages/WalletsPage').then((m) => ({ default: m.WalletsPage })))
-const WalletDetailPage = lazy(() => import('./pages/WalletsPage').then((m) => ({ default: m.WalletDetailPage })))
-const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
-const BudgetsPage = lazy(() => import('./pages/BudgetsPage'))
-const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })))
-const GoalDetailPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalDetailPage })))
-const DebtsPage = lazy(() => import('./pages/DebtsPage').then((m) => ({ default: m.DebtsPage })))
-const DebtDetailPage = lazy(() => import('./pages/DebtsPage').then((m) => ({ default: m.DebtDetailPage })))
-const BackupPage = lazy(() => import('./pages/BackupPage'))
-const SettingsPage = lazy(() => import('./pages/SettingsPage'))
-const ProfilePage = lazy(() => import('./pages/ProfilePage'))
-const LicensePage = lazy(() => import('./pages/LicensePage'))
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const loadReportsPage = () => import('./pages/ReportsPage')
+const ReportsPage = lazy(loadReportsPage)
+const loadWalletsPage = () => import('./pages/WalletsPage').then((m) => ({ default: m.WalletsPage }))
+const WalletsPage = lazy(loadWalletsPage)
+const loadWalletDetailPage = () => import('./pages/WalletsPage').then((m) => ({ default: m.WalletDetailPage }))
+const WalletDetailPage = lazy(loadWalletDetailPage)
+const loadCategoriesPage = () => import('./pages/CategoriesPage')
+const CategoriesPage = lazy(loadCategoriesPage)
+const loadBudgetsPage = () => import('./pages/BudgetsPage')
+const BudgetsPage = lazy(loadBudgetsPage)
+const loadGoalsPage = () => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage }))
+const GoalsPage = lazy(loadGoalsPage)
+const loadGoalDetailPage = () => import('./pages/GoalsPage').then((m) => ({ default: m.GoalDetailPage }))
+const GoalDetailPage = lazy(loadGoalDetailPage)
+const loadDebtsPage = () => import('./pages/DebtsPage').then((m) => ({ default: m.DebtsPage }))
+const DebtsPage = lazy(loadDebtsPage)
+const loadDebtDetailPage = () => import('./pages/DebtsPage').then((m) => ({ default: m.DebtDetailPage }))
+const DebtDetailPage = lazy(loadDebtDetailPage)
+const loadBackupPage = () => import('./pages/BackupPage')
+const BackupPage = lazy(loadBackupPage)
+const loadSettingsPage = () => import('./pages/SettingsPage')
+const SettingsPage = lazy(loadSettingsPage)
+const loadProfilePage = () => import('./pages/ProfilePage')
+const ProfilePage = lazy(loadProfilePage)
+const loadLicensePage = () => import('./pages/LicensePage')
+const LicensePage = lazy(loadLicensePage)
+const loadNotFoundPage = () => import('./pages/NotFoundPage')
+const NotFoundPage = lazy(loadNotFoundPage)
+
+/** Muat semua halaman lain saat peramban sedang senggang, sehingga berpindah halaman tidak menunggu unduhan/penguraian kode. */
+const preloadPages = [loadReportsPage, loadWalletsPage, loadWalletDetailPage, loadCategoriesPage, loadBudgetsPage, loadGoalsPage, loadGoalDetailPage, loadDebtsPage, loadDebtDetailPage, loadBackupPage, loadSettingsPage, loadProfilePage, loadLicensePage, loadNotFoundPage]
+function useIdlePreload() {
+  useEffect(() => {
+    const run = () => preloadPages.forEach((l) => void l().catch(() => undefined))
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(run, { timeout: 4000 }); return () => (window as unknown as { cancelIdleCallback: (n: number) => void }).cancelIdleCallback(id) }
+    const t = setTimeout(run, 2500)
+    return () => clearTimeout(t)
+  }, [])
+}
 
 const Fallback = () => (
   <div className="space-y-3" aria-busy="true" aria-label="Memuat">
@@ -31,6 +57,7 @@ const Fallback = () => (
 )
 
 export default function App() {
+  useIdlePreload()
   return (
     <Suspense fallback={<Fallback />}>
       <Routes>

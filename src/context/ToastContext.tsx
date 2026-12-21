@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { HOLD_ANIMATION, startAnimationsAfterPaint } from '../lib/motion'
 import { CircleAlert, CircleCheck, Info } from 'lucide-react'
 
 type Kind = 'success' | 'error' | 'info'
@@ -53,6 +54,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={t.id}
+              style={HOLD_ANIMATION}
+              ref={(el) => { if (el && !el.dataset.started) { el.dataset.started = '1'; startAnimationsAfterPaint(el) } }}
               className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_8px_28px_rgba(48,39,42,0.16)] ${t.closing ? 'anim-toast-out' : 'anim-toast-in'}`}
             >
               <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${tone}`}>
