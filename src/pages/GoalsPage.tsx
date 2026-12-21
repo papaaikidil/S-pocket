@@ -90,7 +90,7 @@ function ContributionForm({ goalId, onDone }: { goalId: string; onDone: () => vo
   }
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      <Field label="Nominal" error={errors.amount} htmlFor="k-amount"><AmountInput id="k-amount" value={amount} onChange={setAmount} invalid={!!errors.amount} autoFocus /></Field>
+      <Field label="Nominal" error={errors.amount} htmlFor="k-amount"><AmountInput id="k-amount" value={amount} onChange={setAmount} invalid={!!errors.amount} /></Field>
       <Field label="Ambil dari dompet" error={errors.from} htmlFor="k-from"><PickerField id="k-from" value={from} onChange={setFrom} placeholder="Pilih dompet" options={wallets.map((w) => ({ value: w.id, label: `${w.name} · ${formatRupiah(walletBalance(w, s.transactions))}`, disabled: w.id === to }))} /></Field>
       <Field label="Simpan ke dompet" error={errors.to} htmlFor="k-to"><PickerField id="k-to" value={to} onChange={setTo} placeholder="Pilih dompet" options={wallets.map((w) => ({ value: w.id, label: w.name, disabled: w.id === from }))} /></Field>
       <Field label="Tanggal" error={errors.date} htmlFor="k-date"><TextInput id="k-date" type="date" value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} /></Field>

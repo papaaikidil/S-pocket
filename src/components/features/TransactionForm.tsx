@@ -144,7 +144,7 @@ export function TransactionForm({ editId, initialType = 'expense', onDone }: Pro
       </div>
 
       <Field label="Nominal" error={errors.amount} htmlFor="tx-amount">
-        <AmountInput id="tx-amount" value={amount} onChange={setAmount} invalid={!!errors.amount} autoFocus={!editing} />
+        <AmountInput id="tx-amount" value={amount} onChange={setAmount} invalid={!!errors.amount} />
       </Field>
 
       {type !== 'transfer' && !editing && (
