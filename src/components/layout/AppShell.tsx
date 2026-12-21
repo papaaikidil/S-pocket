@@ -1,18 +1,18 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChartNoAxesColumn, House, Menu, Plus, Receipt, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, House, Menu, Plus, Receipt, Wallet, type LucideIcon } from 'lucide-react'
 import { useUi } from '../../context/UiContext'
 import { HOLD_ANIMATION, startAnimationsAfterPaint } from '../../lib/motion'
 
-interface Item { to: string; label: string; icon: LucideIcon; end?: boolean }
+interface Item { to: string; label: string; icon: LucideIcon; end?: boolean; match?: (pathname: string) => boolean }
 
-const LEFT: Item[] = [
+const ITEMS: Item[] = [
   { to: '/', label: 'Beranda', icon: House, end: true },
   { to: '/transaksi', label: 'Transaksi', icon: Receipt },
-]
-const RIGHT: Item[] = [
+  { to: '/lainnya/dompet', label: 'Dompet', icon: Wallet, match: (p) => p.startsWith('/lainnya/dompet') },
   { to: '/laporan', label: 'Laporan', icon: ChartNoAxesColumn },
-  { to: '/lainnya', label: 'Lainnya', icon: Menu },
+  // "Lainnya" aktif untuk semua sub-halamannya, kecuali Dompet yang punya tombol sendiri.
+  { to: '/lainnya', label: 'Lainnya', icon: Menu, match: (p) => p.startsWith('/lainnya') && !p.startsWith('/lainnya/dompet') },
 ]
 
 function Logo() {
@@ -25,22 +25,26 @@ function Logo() {
 }
 
 function NavItem({ item }: { item: Item }) {
+  const { pathname } = useLocation()
   return (
     <NavLink
       to={item.to}
       end={item.end}
       className={({ isActive }) =>
-        `press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors ${isActive ? 'text-accent' : 'text-muted'}`
+        `press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors ${(item.match ? item.match(pathname) : isActive) ? 'text-accent' : 'text-muted'}`
       }
     >
-      {({ isActive }) => (
+      {({ isActive: routeActive }) => {
+        const isActive = item.match ? item.match(pathname) : routeActive
+        return (
         <>
           <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 ${isActive ? 'bg-peach' : ''}`}>
             <item.icon size={21} strokeWidth={isActive ? 2.4 : 2} />
           </span>
           {item.label}
         </>
-      )}
+        )
+      }}
     </NavLink>
   )
 }
@@ -48,31 +52,32 @@ function NavItem({ item }: { item: Item }) {
 function BottomNav() {
   const { openAdd } = useUi()
   return (
-    <nav
-      aria-label="Navigasi utama"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-[var(--nav-bg)] lg:hidden"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-    >
-      <div className="mx-auto flex h-[68px] max-w-3xl items-center px-2">
-        {LEFT.map((i) => <NavItem key={i.to} item={i} />)}
-        <div className="flex flex-1 justify-center">
-          <button
-            aria-label="Tambah transaksi"
-            onClick={() => openAdd()}
-            className="press -mt-7 grid h-14 w-14 place-items-center rounded-full bg-primary text-white shadow-[0_8px_22px_rgba(141,70,84,0.4)] ring-4 ring-[var(--bg)]"
-          >
-            <Plus size={28} strokeWidth={2.6} />
-          </button>
+    <>
+      <nav
+        aria-label="Navigasi utama"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-[var(--nav-bg)] lg:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div className="mx-auto flex h-[68px] max-w-3xl items-center px-2">
+          {ITEMS.map((i) => <NavItem key={i.to} item={i} />)}
         </div>
-        {RIGHT.map((i) => <NavItem key={i.to} item={i} />)}
-      </div>
-    </nav>
+      </nav>
+      <button
+        aria-label="Tambah transaksi"
+        onClick={() => openAdd()}
+        className="press fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-white shadow-[0_8px_22px_rgba(141,70,84,0.4)] lg:hidden"
+        style={{ bottom: 'calc(68px + env(safe-area-inset-bottom) + 16px)' }}
+      >
+        <Plus size={28} strokeWidth={2.6} />
+      </button>
+    </>
   )
 }
 
 function Sidebar() {
   const { openAdd } = useUi()
-  const all = [...LEFT, ...RIGHT]
+  const { pathname } = useLocation()
+  const all = ITEMS
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
       <div className="px-2"><Logo /></div>
@@ -89,7 +94,7 @@ function Sidebar() {
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
-              `press flex min-h-12 items-center gap-3 rounded-2xl px-4 font-semibold transition-colors ${isActive ? 'bg-peach text-accent' : 'text-muted hover:bg-peach/60'}`
+              `press flex min-h-12 items-center gap-3 rounded-2xl px-4 font-semibold transition-colors ${(item.match ? item.match(pathname) : isActive) ? 'bg-peach text-accent' : 'text-muted hover:bg-peach/60'}`
             }
           >
             <item.icon size={20} /> {item.label}
