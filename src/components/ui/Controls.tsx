@@ -148,6 +148,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   return (
     <button
       id={id}
+      type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}

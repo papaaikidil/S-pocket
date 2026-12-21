@@ -47,6 +47,7 @@ export function parseBackup(json: string): BackupData {
   for (const w of wallets) {
     if (!isObj(w) || !isStr(w.id) || !isStr(w.name) || !isInt(w.openingBalance) || !['cash', 'bank', 'ewallet', 'other'].includes(String(w.kind)))
       throw new BackupError('Data dompet tidak valid.')
+    if (w.excludeFromTotal !== undefined && typeof w.excludeFromTotal !== 'boolean') throw new BackupError('Data dompet tidak valid.')
     walletIds.add(w.id)
   }
   const catIds = new Set<string>()

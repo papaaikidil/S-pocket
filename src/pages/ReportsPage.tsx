@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, HeartPulse, SlidersHorizontal, TrendingDown, TrendingUp } from 'lucide-react'
 import { useAppState, useNow } from '../hooks/useAppState'
 import { getRange, periodLabel, shiftAnchor } from '../lib/dates'
-import { buildBuckets, expenseByCategory, expenseByWallet, financialSummary, pctChange, sumFlow, totalBalance, type Slice } from '../lib/finance'
+import { buildBuckets, expenseByCategory, expenseByWallet, financialSummary, pctChange, sumFlow, totalBalance, countedTransactions, type Slice } from '../lib/finance'
 import { formatPercent, formatRupiah } from '../lib/format'
 import { Card, SectionHeader } from '../components/ui/Card'
 import { Segmented, PickerField, Field } from '../components/ui/Controls'
@@ -56,11 +56,12 @@ export default function ReportsPage() {
   const isCurrent = range.end.getTime() > now.getTime()
 
   const data = useMemo(() => {
-    const flow = sumFlow(s.transactions, range, walletId || undefined)
-    const prev = sumFlow(s.transactions, prevRange, walletId || undefined)
-    const buckets = buildBuckets(s.transactions, period, anchor, walletId || undefined)
-    const cats = expenseByCategory(s.transactions, s.categories, range, walletId || undefined)
-    const wallets = expenseByWallet(s.transactions, s.wallets, range)
+    const txs = walletId ? s.transactions : countedTransactions(s)
+    const flow = sumFlow(txs, range, walletId || undefined)
+    const prev = sumFlow(txs, prevRange, walletId || undefined)
+    const buckets = buildBuckets(txs, period, anchor, walletId || undefined)
+    const cats = expenseByCategory(txs, s.categories, range, walletId || undefined)
+    const wallets = expenseByWallet(txs, s.wallets, range)
     const opening = totalBalance(s, range.start, walletId || undefined)
     const closing = totalBalance(s, range.end, walletId || undefined)
     return { flow, prev, buckets, cats, wallets, opening, closing }

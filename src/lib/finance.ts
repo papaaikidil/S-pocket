@@ -38,11 +38,20 @@ export function walletBalance(wallet: Wallet, txs: Transaction[], before?: Date)
   return bal
 }
 
-/** Total saldo seluruh dompet (atau satu dompet jika walletId diberikan). */
+/**
+ * Total saldo seluruh dompet yang dihitung (dompet "dikecualikan dari total" dilewati), atau satu dompet
+ * (apa pun statusnya) jika walletId diberikan.
+ */
 export function totalBalance(state: Pick<AppState, 'wallets' | 'transactions'>, before?: Date, walletId?: string): number {
   return state.wallets
-    .filter((w) => !walletId || w.id === walletId)
+    .filter((w) => (walletId ? w.id === walletId : !w.excludeFromTotal))
     .reduce((sum, w) => sum + walletBalance(w, state.transactions, before), 0)
+}
+
+/** Transaksi untuk total pemasukan/pengeluaran: yang berasal dari dompet dikecualikan dibuang. */
+export function countedTransactions(state: Pick<AppState, 'wallets' | 'transactions'>): Transaction[] {
+  const out = new Set(state.wallets.filter((w) => w.excludeFromTotal).map((w) => w.id))
+  return out.size ? state.transactions.filter((t) => !out.has(t.walletId)) : state.transactions
 }
 
 export interface BalanceChange {

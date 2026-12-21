@@ -14,7 +14,7 @@ import { ListRow } from '../components/ui/ListRow'
 import { Overlay } from '../components/ui/Overlay'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/States'
-import { AmountInput, Field, PickerField, TextInput } from '../components/ui/Controls'
+import { AmountInput, Field, PickerField, TextInput, Toggle } from '../components/ui/Controls'
 import { Money } from '../components/ui/Money'
 import { TransactionItem } from '../components/features/TransactionItem'
 import type { WalletKind } from '../types'
@@ -26,14 +26,15 @@ function WalletForm({ id, onDone }: { id?: string; onDone: () => void }) {
   const [name, setName] = useState(w?.name ?? '')
   const [kind, setKind] = useState<WalletKind>(w?.kind ?? 'bank')
   const [opening, setOpening] = useState(w?.openingBalance ?? 0)
+  const [excluded, setExcluded] = useState(!!w?.excludeFromTotal)
   const [error, setError] = useState('')
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return setError('Nama dompet wajib diisi.')
     try {
-      if (w) repository.updateWallet(w.id, { name, kind, openingBalance: opening })
-      else repository.addWallet({ name, kind, openingBalance: opening })
+      if (w) repository.updateWallet(w.id, { name, kind, openingBalance: opening, excludeFromTotal: excluded })
+      else repository.addWallet({ name, kind, openingBalance: opening, excludeFromTotal: excluded })
       toast(w ? 'Dompet diperbarui.' : 'Dompet ditambahkan.')
       onDone()
     } catch (err) {
@@ -49,6 +50,13 @@ function WalletForm({ id, onDone }: { id?: string; onDone: () => void }) {
       <Field label="Saldo awal" htmlFor="w-open" hint="Saldo sebelum transaksi pertama yang kamu catat di S-pocket.">
         <AmountInput id="w-open" value={opening} onChange={setOpening} />
       </Field>
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-field p-3">
+        <div className="text-sm">
+          <p className="font-semibold">Kecualikan dari total</p>
+          <p className="mt-0.5 text-muted">Saldo, pemasukan, dan pengeluaran dompet ini tidak dihitung di Beranda, Laporan, dan total Dompet.</p>
+        </div>
+        <Toggle checked={excluded} onChange={setExcluded} label="Kecualikan dari total" />
+      </div>
       <Button type="submit" full>{w ? 'Simpan Perubahan' : 'Tambah Dompet'}</Button>
     </form>
   )
@@ -63,7 +71,7 @@ export function WalletsPage() {
     <div>
       <PageHeader title="Dompet" back="/lainnya" right={<Button size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Tambah</Button>} />
       <Card className="mb-4 !p-4">
-        <p className="text-sm text-muted">Total saldo semua dompet</p>
+        <p className="text-sm text-muted">{s.wallets.some((w) => w.excludeFromTotal && !w.archived) ? 'Total saldo (tanpa dompet yang dikecualikan)' : 'Total saldo semua dompet'}</p>
         <Money value={totalBalance(s)} maskable className="block text-2xl font-bold" />
       </Card>
       {active.length === 0 ? (
@@ -72,7 +80,7 @@ export function WalletsPage() {
         <Card className="!p-2">
           {active.map((w) => {
             const k = walletKind(w.kind)
-            return <ListRow key={w.id} to={`/lainnya/dompet/${w.id}`} icon={k.icon} tint={k.color} title={w.name} subtitle={k.label} trailing={<Money value={walletBalance(w, s.transactions)} maskable className="font-bold" />} />
+            return <ListRow key={w.id} to={`/lainnya/dompet/${w.id}`} icon={k.icon} tint={k.color} title={w.name} subtitle={w.excludeFromTotal ? `${k.label} · Di luar total` : k.label} trailing={<Money value={walletBalance(w, s.transactions)} maskable className="font-bold" />} />
           })}
         </Card>
       )}

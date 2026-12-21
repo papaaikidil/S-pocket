@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, Bell, Eye, EyeOff, Bird, Receipt, Target, 
 import { useAppState, useNow } from '../../../hooks/useAppState'
 import { usePrefs } from '../../../context/PrefsContext'
 import { useUi } from '../../../context/UiContext'
-import { budgetOverview, budgetUsage, buildBuckets, goalProgress, monthChange, sumFlow, totalBalance } from '../../../lib/finance'
+import { budgetOverview, budgetUsage, buildBuckets, goalProgress, monthChange, sumFlow, totalBalance, countedTransactions } from '../../../lib/finance'
 import { formatDateLong, getRange } from '../../../lib/dates'
 import { formatPercent, formatRupiah, MASKED } from '../../../lib/format'
 import { CountUpMoney, Money } from '../../ui/Money'
@@ -90,7 +90,7 @@ export function BalanceCard() {
 export function SummaryCards() {
   const s = useAppState()
   const now = useNow()
-  const flow = sumFlow(s.transactions, getRange('month', now))
+  const flow = sumFlow(countedTransactions(s), getRange('month', now))
   const items = [
     { label: 'Pemasukan', value: flow.income, icon: ArrowDownLeft, tone: 'bg-income-bg text-income', amount: 'text-income' },
     { label: 'Pengeluaran', value: flow.expense, icon: ArrowUpRight, tone: 'bg-expense-bg text-expense', amount: 'text-expense' },
@@ -115,7 +115,7 @@ export function CashFlowCard() {
   const s = useAppState()
   const now = useNow()
   const [mode, setMode] = useState<'week' | 'month'>('month')
-  const buckets = buildBuckets(s.transactions, mode, now)
+  const buckets = buildBuckets(countedTransactions(s), mode, now)
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between gap-3">

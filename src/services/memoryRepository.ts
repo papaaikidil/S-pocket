@@ -43,8 +43,8 @@ export interface Repository {
   voidTransaction(id: string): void
   restoreTransaction(id: string): void
 
-  addWallet(input: { name: string; kind: WalletKind; openingBalance: number }): Wallet
-  updateWallet(id: string, patch: Partial<Pick<Wallet, 'name' | 'kind' | 'openingBalance'>>): void
+  addWallet(input: { name: string; kind: WalletKind; openingBalance: number; excludeFromTotal?: boolean }): Wallet
+  updateWallet(id: string, patch: Partial<Pick<Wallet, 'name' | 'kind' | 'openingBalance' | 'excludeFromTotal'>>): void
   setWalletArchived(id: string, archived: boolean): void
   deleteWallet(id: string): void
 
@@ -218,19 +218,25 @@ export class MemoryRepository implements Repository {
 
   /* ---------------- Dompet ---------------- */
 
-  addWallet(input: { name: string; kind: WalletKind; openingBalance: number }) {
+  addWallet(input: { name: string; kind: WalletKind; openingBalance: number; excludeFromTotal?: boolean }) {
     const name = cleanName(input.name, 'Nama dompet')
     if (!Number.isInteger(input.openingBalance) || input.openingBalance < 0) throw new Error('Saldo awal tidak valid.')
-    const w: Wallet = { id: uid('w'), name, kind: input.kind, openingBalance: input.openingBalance }
+    const w: Wallet = { id: uid('w'), name, kind: input.kind, openingBalance: input.openingBalance, ...(input.excludeFromTotal ? { excludeFromTotal: true } : {}) }
     this.commit({ wallets: [...this.state.wallets, w] })
     return w
   }
 
-  updateWallet(id: string, patch: Partial<Pick<Wallet, 'name' | 'kind' | 'openingBalance'>>) {
+  updateWallet(id: string, patch: Partial<Pick<Wallet, 'name' | 'kind' | 'openingBalance' | 'excludeFromTotal'>>) {
     if (patch.name !== undefined) patch = { ...patch, name: cleanName(patch.name, 'Nama dompet') }
     if (patch.openingBalance !== undefined && (!Number.isInteger(patch.openingBalance) || patch.openingBalance < 0))
       throw new Error('Saldo awal tidak valid.')
-    this.commit({ wallets: this.state.wallets.map((w) => (w.id === id ? { ...w, ...patch } : w)) })
+    this.commit({
+      wallets: this.state.wallets.map((w) => {
+        if (w.id !== id) return w
+        const { excludeFromTotal, ...rest } = { ...w, ...patch }
+        return excludeFromTotal ? { ...rest, excludeFromTotal: true } : rest
+      }),
+    })
   }
 
   setWalletArchived(id: string, archived: boolean) {

@@ -16,6 +16,8 @@ export interface Wallet {
   kind: WalletKind
   openingBalance: number
   archived?: boolean
+  /** true: saldo dan arus kas dompet ini tidak dihitung di total (Beranda, Laporan, total Dompet). */
+  excludeFromTotal?: boolean
 }
 
 export interface Category {
