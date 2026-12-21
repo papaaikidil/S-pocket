@@ -65,7 +65,6 @@ export class DriveSync {
   private timer: unknown = null
   private running = false
   private importing = false
-  private silentAt = 0
   private rerun = false
   private unsubRepo: (() => void) | null = null
   private store: Store
@@ -120,12 +119,9 @@ export class DriveSync {
   /** Dipanggil dari ketukan apa pun jika token habis; mencoba tanpa jendela, lalu dengan jendela. */
   async resume(interactive: boolean): Promise<void> {
     if (!this.p.connected || this.tokenValid()) return
-    if (!interactive) {
-      // Percobaan diam-diam bisa membuka popup yang diblokir browser: batasi agar tidak mengganggu pada tiap ketukan.
-      const t = this.deps.now()
-      if (this.silentAt && t - this.silentAt < 5 * 60_000) return
-      this.silentAt = t
-    }
+    // Login ulang HANYA atas ketukan pengguna di tombol "Masuk Ulang". Percobaan diam-diam membuka jendela
+    // Google yang berkedip di tengah pemakaian, jadi tidak pernah dilakukan otomatis.
+    if (!interactive) return
     try {
       this.token = await this.d.auth.request(interactive)
     } catch (e) {
@@ -177,14 +173,8 @@ export class DriveSync {
     if (!this.p.connected || this.s.status === 'choose') return
     if (this.running) { this.rerun = true; return }
     if (!this.deps.isOnline()) return this.set({ status: 'offline' })
-    if (!this.tokenValid()) {
-      try {
-        this.token = await this.d.auth.request(false)
-      } catch (e) {
-        // AuthError = perlu ketukan pengguna; kegagalan lain (skrip Google tak termuat) = tidak ada internet.
-        return this.set({ status: e instanceof AuthError ? 'needs-login' : 'offline' })
-      }
-    }
+    // Token habis: jangan membuka jendela Google sendiri. Menunggu pengguna menekan "Masuk Ulang"; perubahan tetap aman di perangkat.
+    if (!this.tokenValid()) return this.set({ status: 'needs-login' })
     this.running = true
     this.set({ status: 'syncing', error: null })
     try {

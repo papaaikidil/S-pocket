@@ -24,9 +24,6 @@ window.addEventListener('online', () => {
 })
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void license.maybeRefresh())
 setInterval(() => void license.maybeRefresh(), 5 * 60_000)
-// Token Google habis tiap ±1 jam. Ketukan apa pun (gerakan pengguna) dipakai untuk memperbarui diam-diam.
-// Gunakan pointerup (bukan pointerdown): pada layar sentuh hanya pointerup/click yang dihitung sebagai gerakan pengguna oleh browser.
-window.addEventListener('pointerup', () => void driveSync.resume(false), { passive: true })
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>

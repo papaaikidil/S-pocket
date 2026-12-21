@@ -120,6 +120,10 @@ describe('DriveSync', () => {
     repo2.importData(t.repo.exportData())
     const sync2 = new DriveSync({ repo: repo2, drive: t.drive.api as never, auth: okAuth(), isOnline: () => true, store: { getItem: (k) => t.mem.get(k) ?? null, setItem: (k, v) => void t.mem.set(k, v), removeItem: () => undefined }, setTimer: (fn) => { fn(); return 1 }, clearTimer: () => undefined })
     sync2.start()
+    // Tanpa token, aplikasi menunggu ketukan "Masuk Ulang" (tidak membuka login sendiri); perubahan tetap ditandai.
+    await vi.waitFor(() => expect(sync2.getState().status).toBe('needs-login'))
+    expect(t.drive.api.upload).not.toHaveBeenCalled()
+    await sync2.resume(true)
     await vi.waitFor(() => expect(t.drive.api.upload).toHaveBeenCalledTimes(1))
     expect(JSON.parse(t.drive.file!.body).data.profile.name).toBe('Offline')
   })
@@ -154,19 +158,21 @@ describe('DriveSync', () => {
     expect(t.sync.getState().error).toContain('Drive API')
   })
 
-  it('percobaan diam-diam dibatasi: tidak mengulang tiap ketukan', async () => {
-    const auth: Auth = { request: vi.fn(async (interactive: boolean) => { if (!interactive) throw new AuthError('x', 'blocked'); return { accessToken: 't', expiresAt: Date.now() + 3_600_000 } }), revoke: vi.fn(async () => undefined) }
+  it('token habis: TIDAK pernah membuka login sendiri; menunggu ketukan Masuk Ulang', async () => {
+    const auth: Auth = { request: vi.fn(async () => ({ accessToken: 't', expiresAt: Date.now() + 3_600_000 })), revoke: vi.fn(async () => undefined) }
     const t = setup({ auth })
     await t.sync.connect()
-    // simulasi aplikasi dibuka ulang: token hilang
+    // simulasi aplikasi dibuka ulang: token hilang, ada perubahan yang belum dicadangkan
     const sync2 = new DriveSync({ repo: t.repo, drive: t.drive.api as never, auth, store: { getItem: (k) => t.mem.get(k) ?? null, setItem: (k, v) => void t.mem.set(k, v), removeItem: () => undefined }, setTimer: () => 1, clearTimer: () => undefined })
     sync2.start()
     ;(auth.request as ReturnType<typeof vi.fn>).mockClear()
     await sync2.resume(false)
-    await sync2.resume(false)
-    await sync2.resume(false)
-    expect(auth.request).toHaveBeenCalledTimes(1)
+    await sync2.backupNow()
+    expect(auth.request).not.toHaveBeenCalled()
     expect(sync2.getState().status).toBe('needs-login')
+    await sync2.resume(true)
+    expect(auth.request).toHaveBeenCalledTimes(1)
+    expect(auth.request).toHaveBeenCalledWith(true)
   })
 
   it('login dibatalkan pengguna: tetap terputus tanpa pesan error', async () => {

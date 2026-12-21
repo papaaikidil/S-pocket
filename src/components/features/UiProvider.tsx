@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { UiContext, type UiApi } from '../../context/UiContext'
 import { useToast } from '../../context/ToastContext'
 import { repository } from '../../services/repository'
+import { useDriveSync } from '../../hooks/useDriveSync'
 import { Overlay } from '../ui/Overlay'
 import { TransactionForm } from './TransactionForm'
 import { TransactionDetail } from './TransactionDetail'
@@ -18,6 +19,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [notifOpen, setNotifOpen] = useState(false)
   const keyRef = useRef(1)
   const toast = useToast()
+
+  // Login Google tidak pernah dibuka otomatis. Cukup kabari sekali per sesi bahwa backup menunggu satu ketukan.
+  const drive = useDriveSync()
+  const toldLogin = useRef(false)
+  useEffect(() => {
+    if (drive.status !== 'needs-login' || toldLogin.current) return
+    toldLogin.current = true
+    toast('Backup Google Drive menunggu. Buka Lainnya, Backup, lalu ketuk Masuk Ulang. Datamu aman di perangkat.', { kind: 'info' })
+  }, [drive.status, toast])
 
   // Kegagalan penyimpanan ke perangkat harus terlihat oleh pengguna, bukan diam-diam.
   useEffect(() => repository.subscribeErrors((m) => toast(m, { kind: 'error' })), [toast])
