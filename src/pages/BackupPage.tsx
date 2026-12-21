@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react'
-import { CloudOff, Download, FileUp, Info } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Cloud, CloudOff, Download, FileUp, Info, Loader2, LogOut, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react'
 import { useAppState } from '../hooks/useAppState'
 import { repository } from '../services/repository'
+import { driveSync } from '../services/sync'
+import { preloadGoogleAuth } from '../services/googleAuth'
+import { useDriveSync } from '../hooks/useDriveSync'
 import { useToast } from '../context/ToastContext'
 import { BackupError, parseBackup, type BackupData } from '../lib/backup'
 import { toDateInput, formatDateLong, formatTime } from '../lib/dates'
@@ -16,6 +19,11 @@ export default function BackupPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<{ json: string; data: BackupData; name: string } | null>(null)
   const [lastExport, setLastExport] = useState<Date | null>(null)
+  const sync = useDriveSync()
+  useEffect(() => preloadGoogleAuth(), [])
+  const [confirmDrive, setConfirmDrive] = useState<null | 'restore' | 'overwrite' | 'disconnect'>(null)
+  const connected = sync.status !== 'disconnected'
+  const when = (iso: string) => `${formatDateLong(new Date(iso))}, ${formatTime(new Date(iso))}`
 
   const doExport = () => {
     const blob = new Blob([repository.exportData()], { type: 'application/json' })
@@ -60,11 +68,37 @@ export default function BackupPage() {
       <div className="space-y-4 lg:max-w-2xl">
         <Card>
           <div className="flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-peach text-accent"><CloudOff size={22} /></span>
-            <div>
-              <h2 className="font-bold">Google Drive belum terhubung</h2>
-              <p className="mt-1 text-sm text-muted">Backup otomatis ke Google Drive pribadimu akan tersedia pada pembaruan berikutnya, begitu penyimpanan lokal dan akun Google selesai disiapkan. Sampai saat itu, gunakan backup manual di bawah ini.</p>
-              <span className="mt-3 inline-block rounded-full bg-peach px-3 py-1 text-xs font-semibold text-accent">Segera hadir</span>
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${sync.status === 'error' ? 'bg-expense-bg text-expense' : 'bg-peach text-accent'}`}>
+              {sync.status === 'syncing' ? <Loader2 size={22} className="animate-spin" /> : sync.status === 'offline' ? <WifiOff size={22} /> : sync.status === 'error' || sync.status === 'choose' ? <TriangleAlert size={22} /> : connected ? <Cloud size={22} /> : <CloudOff size={22} />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-bold">
+                {{ disconnected: 'Google Drive belum terhubung', 'needs-login': 'Perlu masuk ulang ke Google', choose: 'Ada backup di Google Drive', idle: 'Tercadangkan di Google Drive', pending: 'Menunggu dicadangkan…', syncing: 'Mencadangkan…', offline: 'Menunggu internet', error: 'Backup ke Drive gagal' }[sync.status]}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {sync.status === 'disconnected' && (sync.error ?? 'Hubungkan akun Google-mu. Datamu dicadangkan otomatis ke folder pribadi aplikasi di Google Drive (tidak bisa melihat berkas Drive lainnya). Aplikasi tetap bisa dipakai tanpa internet.')}
+                {sync.status === 'needs-login' && 'Sesi Google berakhir. Ketuk tombol di bawah untuk melanjutkan backup otomatis. Perubahanmu aman di perangkat ini.'}
+                {sync.status === 'choose' && sync.remote && `Backup di Drive (${when(sync.remote.modifiedTime)}): ${sync.remote.transactions} transaksi, ${sync.remote.wallets} dompet. Pilih mana yang dipakai. Backup otomatis berhenti sampai kamu memilih.`}
+                {sync.status === 'idle' && (sync.lastBackupAt ? `Backup terakhir ${when(sync.lastBackupAt)}. Perubahan berikutnya dicadangkan otomatis.` : 'Terhubung.')}
+                {sync.status === 'pending' && 'Perubahan akan dicadangkan beberapa detik lagi.'}
+                {sync.status === 'syncing' && 'Jangan tutup aplikasi sebentar.'}
+                {sync.status === 'offline' && 'Perubahanmu aman di perangkat ini dan akan dicadangkan otomatis begitu ada internet.'}
+                {sync.status === 'error' && (sync.error ?? 'Terjadi kesalahan.')}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {sync.status === 'disconnected' && <Button icon={<Cloud size={18} />} onClick={() => void driveSync.connect()}>Hubungkan Google Drive</Button>}
+                {sync.status === 'needs-login' && <Button icon={<Cloud size={18} />} onClick={() => void driveSync.resume(true)}>Masuk Ulang</Button>}
+                {sync.status === 'choose' && (
+                  <>
+                    <Button onClick={() => setConfirmDrive('restore')}>Pulihkan dari Drive</Button>
+                    <Button variant="outline" onClick={() => setConfirmDrive('overwrite')}>Pakai Data Perangkat Ini</Button>
+                  </>
+                )}
+                {(sync.status === 'idle' || sync.status === 'error' || sync.status === 'offline' || sync.status === 'pending') && (
+                  <Button variant="outline" icon={<RefreshCw size={18} />} onClick={() => void driveSync.backupNow()}>Cadangkan Sekarang</Button>
+                )}
+                {connected && sync.status !== 'syncing' && <Button variant="outline" icon={<LogOut size={18} />} onClick={() => setConfirmDrive('disconnect')}>Putuskan</Button>}
+              </div>
             </div>
           </div>
         </Card>
@@ -86,7 +120,7 @@ export default function BackupPage() {
 
         <p className="flex items-start gap-2 rounded-2xl bg-peach/60 p-3 text-xs text-muted">
           <Info size={16} className="mt-0.5 shrink-0" />
-          Datamu tersimpan di perangkat ini. Karena menghapus data browser atau mengganti HP akan menghilangkannya, unduh backup secara berkala sampai backup Google Drive tersedia.
+          Datamu selalu tersimpan di perangkat ini lebih dulu. Backup Drive hanya salinan; jika kamu menghapus data browser atau mengganti HP, pulihkan dari Drive atau dari berkas backup.
         </p>
       </div>
 
@@ -100,6 +134,21 @@ export default function BackupPage() {
         onConfirm={restore}
         onCancel={() => setPending(null)}
       />
+      <ConfirmDialog open={confirmDrive === 'restore'} icon={Cloud} tone="primary" title="Pulihkan dari Drive?"
+        text="Semua data di perangkat ini akan diganti dengan backup dari Google Drive. Tindakan ini tidak bisa diurungkan."
+        confirmLabel="Pulihkan"
+        onConfirm={() => { setConfirmDrive(null); driveSync.restoreFromDrive().then(() => toast('Data dipulihkan dari Google Drive.')).catch((e: unknown) => toast(e instanceof Error ? e.message : 'Gagal memulihkan.', { kind: 'error' })) }}
+        onCancel={() => setConfirmDrive(null)} />
+      <ConfirmDialog open={confirmDrive === 'overwrite'} icon={Cloud} tone="primary" title="Timpa backup di Drive?"
+        text="Backup yang ada di Google Drive akan diganti dengan data di perangkat ini. Backup lama tidak bisa dikembalikan."
+        confirmLabel="Timpa Backup"
+        onConfirm={() => { setConfirmDrive(null); void driveSync.useDeviceData() }}
+        onCancel={() => setConfirmDrive(null)} />
+      <ConfirmDialog open={confirmDrive === 'disconnect'} icon={LogOut} tone="primary" title="Putuskan Google Drive?"
+        text="Backup otomatis berhenti. Datamu di perangkat ini dan backup yang sudah ada di Drive tidak dihapus."
+        confirmLabel="Putuskan"
+        onConfirm={() => { setConfirmDrive(null); void driveSync.disconnect() }}
+        onCancel={() => setConfirmDrive(null)} />
     </div>
   )
 }
