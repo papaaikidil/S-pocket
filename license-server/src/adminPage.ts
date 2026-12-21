@@ -29,6 +29,6 @@ async function load(){const d=await api('/admin/licenses');$('list').innerHTML=d
 $('sh').onchange=()=>{$('tok').type=$('sh').checked?'text':'password'};
 $('go').onclick=async()=>{T=$('tok').value.trim();try{await load();$('login').hidden=true;$('app').hidden=false}catch(e){$('lerr').textContent=e.message}};
 $('mk').onclick=async()=>{try{const d=await api('/admin/licenses',{method:'POST',body:JSON.stringify({plan:$('plan').value,count:1,note:$('note').value})});$('made').textContent=d.licenses[0].code;$('note').value='';await load()}catch(e){$('made').textContent=e.message}};
-$('pk').onclick=async()=>{try{$('pkv').textContent=JSON.stringify((await api('/admin/public-key')).publicKey)}catch(e){$('pkv').textContent=e.message}};
+$('pk').onclick=async()=>{try{$('pkv').textContent=(await api('/admin/public-key')).publicKey}catch(e){$('pkv').textContent=e.message}};
 $('list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,c=b.dataset.c;let body={};if(a==='extend'){const n=parseInt(prompt('Tambah berapa hari?','30'),10);if(!n)return;body={days:n}}else if(!confirm('Yakin: '+b.textContent+' untuk '+c+'?'))return;try{await api('/admin/licenses/'+c+'/'+a,{method:'POST',body:JSON.stringify(body)});await load()}catch(x){alert(x.message)}};
 </script></body></html>`

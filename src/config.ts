@@ -12,5 +12,9 @@ export const BACKUP_FILE_NAME = 'spocket-backup.json'
  * (aplikasi berjalan bebas), sehingga versi yang sudah terpasang tidak terkunci sebelum server siap.
  * Kunci publik aman diletakkan di kode: hanya bisa memeriksa tanda tangan, tidak bisa membuatnya.
  */
-export const LICENSE_API: string = ((import.meta.env.VITE_LICENSE_API as string | undefined) || '').replace(/\/+$/, '')
-export const LICENSE_PUBLIC_KEY: string = (import.meta.env.VITE_LICENSE_PUBLIC_KEY as string | undefined) || ''
+export const LICENSE_API: string = (
+  (import.meta.env.VITE_LICENSE_API as string | undefined) ?? 'https://s-pocket-license.muhammadwildanmaulana95.workers.dev'
+).replace(/\/+$/, '')
+export const LICENSE_PUBLIC_KEY: string =
+  (import.meta.env.VITE_LICENSE_PUBLIC_KEY as string | undefined) ??
+  '{"kty":"EC","crv":"P-256","x":"1O1DOwhqUHiHCgjcNYBqrsP7oMctJpYL5EJuQKwm6t0","y":"FxP85Fev6B2hJiRmGP3GAhxD8MGFWhCuzIQge8Uu0_A"}'
