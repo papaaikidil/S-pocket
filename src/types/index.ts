@@ -59,6 +59,15 @@ export interface Budget {
   period: BudgetPeriod
 }
 
+/** Tambahan tabungan manual: dicatat langsung ke target, tanpa mengambil dari dompet mana pun. */
+export interface GoalManualEntry {
+  id: string
+  amount: number
+  /** ISO */
+  date: string
+  note: string
+}
+
 export interface Goal {
   id: string
   name: string
@@ -67,6 +76,7 @@ export interface Goal {
   targetDate: string
   icon: IconKey
   createdAt: string
+  manual?: GoalManualEntry[]
 }
 
 export type DebtKind = 'hutang' | 'piutang'

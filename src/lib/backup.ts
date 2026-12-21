@@ -81,6 +81,8 @@ export function parseBackup(json: string): BackupData {
   for (const g of goals) {
     if (!isObj(g) || !isStr(g.id) || !isStr(g.name) || !isInt(g.target) || g.target <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate)) || !ICON_KEYS.includes(g.icon as IconKey))
       throw new BackupError('Data target tabungan tidak valid.')
+    if (g.manual !== undefined && (!Array.isArray(g.manual) || g.manual.some((m: unknown) => !isObj(m) || !isStr(m.id) || !isInt(m.amount) || m.amount <= 0 || !isStr(m.date) || typeof m.note !== 'string')))
+      throw new BackupError('Data target tabungan tidak valid.')
   }
   const p = d.profile
   const photo = isObj(p) && typeof p.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(p.photo) && p.photo.length <= 300_000 ? p.photo : undefined

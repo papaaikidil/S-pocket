@@ -251,7 +251,7 @@ export const goalContributions = (goal: Goal, txs: Transaction[]) =>
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
 export const goalSaved = (goal: Goal, txs: Transaction[]) =>
-  goalContributions(goal, txs).reduce((sum, t) => sum + t.amount, 0)
+  goalContributions(goal, txs).reduce((sum, t) => sum + t.amount, 0) + (goal.manual ?? []).reduce((sum, m) => sum + m.amount, 0)
 
 export interface GoalProgress {
   saved: number

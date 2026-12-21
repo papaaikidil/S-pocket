@@ -60,6 +60,8 @@ export interface Repository {
   updateGoal(id: string, patch: Partial<Pick<Goal, 'name' | 'target' | 'targetDate' | 'icon'>>): void
   deleteGoal(id: string): void
   addContribution(goalId: string, input: { amount: number; walletId: string; toWalletId: string; date: string; note?: string }): Transaction
+  addManualSaving(goalId: string, input: { amount: number; date: string; note?: string }): void
+  removeManualSaving(goalId: string, entryId: string): void
 
   addDebt(input: DebtInput): Debt
   updateDebt(id: string, patch: { party?: string; note?: string; dueDate?: string | null }): void
@@ -338,6 +340,26 @@ export class MemoryRepository implements Repository {
     return this.addTransaction({
       type: 'transfer', amount: input.amount, date: input.date, note: input.note ?? 'Kontribusi target',
       walletId: input.walletId, toWalletId: input.toWalletId, goalId,
+    })
+  }
+
+  addManualSaving(goalId: string, input: { amount: number; date: string; note?: string }) {
+    const g = this.state.goals.find((x) => x.id === goalId)
+    if (!g) throw new Error('Target tabungan tidak ditemukan.')
+    positiveInt(input.amount, 'Nominal')
+    if (Number.isNaN(new Date(input.date).getTime())) throw new Error('Tanggal tidak valid.')
+    const entry = { id: uid('gm'), amount: input.amount, date: input.date, note: (input.note ?? '').trim().slice(0, 120) }
+    this.commit({ goals: this.state.goals.map((x) => (x.id === goalId ? { ...x, manual: [...(x.manual ?? []), entry] } : x)) })
+  }
+
+  removeManualSaving(goalId: string, entryId: string) {
+    this.commit({
+      goals: this.state.goals.map((x) => {
+        if (x.id !== goalId) return x
+        const { manual, ...rest } = x
+        const left = (manual ?? []).filter((m) => m.id !== entryId)
+        return left.length ? { ...rest, manual: left } : rest
+      }),
     })
   }
 

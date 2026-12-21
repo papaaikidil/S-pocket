@@ -14,7 +14,7 @@ import { Button } from '../components/ui/Button'
 import { Overlay } from '../components/ui/Overlay'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/States'
-import { AmountInput, Field, PickerField, TextInput } from '../components/ui/Controls'
+import { AmountInput, Field, PickerField, Segmented, TextInput } from '../components/ui/Controls'
 import { ProgressBar } from '../components/ui/Progress'
 import type { IconKey } from '../types'
 
@@ -69,6 +69,8 @@ function ContributionForm({ goalId, onDone }: { goalId: string; onDone: () => vo
   const toast = useToast()
   const wallets = s.wallets.filter((w) => !w.archived)
   const savings = wallets.find((w) => /tabung/i.test(w.name)) ?? wallets[wallets.length - 1]
+  const [mode, setMode] = useState<'wallet' | 'manual'>('wallet')
+  const [note, setNote] = useState('')
   const [amount, setAmount] = useState(0)
   const [from, setFrom] = useState(wallets.find((w) => w.id !== savings?.id)?.id ?? '')
   const [to, setTo] = useState(savings?.id ?? '')
@@ -79,22 +81,36 @@ function ContributionForm({ goalId, onDone }: { goalId: string; onDone: () => vo
     e.preventDefault()
     const errs: typeof errors = {}
     if (amount <= 0) errs.amount = 'Nominal harus lebih dari Rp 0.'
-    if (!from) errs.from = 'Pilih dompet asal.'
-    if (!to) errs.to = 'Pilih dompet tujuan.'
-    else if (to === from) errs.to = 'Dompet tujuan harus berbeda dari dompet asal.'
+    if (mode === 'wallet') {
+      if (!from) errs.from = 'Pilih dompet asal.'
+      if (!to) errs.to = 'Pilih dompet tujuan.'
+      else if (to === from) errs.to = 'Dompet tujuan harus berbeda dari dompet asal.'
+    }
     if (!isValidDateInput(date)) errs.date = 'Tanggal tidak valid.'
     setErrors(errs)
     if (Object.keys(errs).length) return
-    try { repository.addContribution(goalId, { amount, walletId: from, toWalletId: to, date: dateInputToIso(date) }); toast('Kontribusi tabungan dicatat.'); onDone() }
+    try {
+      if (mode === 'manual') repository.addManualSaving(goalId, { amount, date: dateInputToIso(date), note })
+      else repository.addContribution(goalId, { amount, walletId: from, toWalletId: to, date: dateInputToIso(date) })
+      toast('Kontribusi tabungan dicatat.'); onDone()
+    }
     catch (err) { toast(err instanceof Error ? err.message : 'Gagal menyimpan.', { kind: 'error' }) }
   }
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
+      <Segmented value={mode} onChange={setMode} label="Sumber kontribusi" options={[{ value: 'wallet', label: 'Dari dompet' }, { value: 'manual', label: 'Manual' }]} />
       <Field label="Nominal" error={errors.amount} htmlFor="k-amount"><AmountInput id="k-amount" value={amount} onChange={setAmount} invalid={!!errors.amount} /></Field>
+      {mode === 'wallet' && <>
       <Field label="Ambil dari dompet" error={errors.from} htmlFor="k-from"><PickerField id="k-from" value={from} onChange={setFrom} placeholder="Pilih dompet" options={wallets.map((w) => ({ value: w.id, label: `${w.name} · ${formatRupiah(walletBalance(w, s.transactions))}`, disabled: w.id === to }))} /></Field>
       <Field label="Simpan ke dompet" error={errors.to} htmlFor="k-to"><PickerField id="k-to" value={to} onChange={setTo} placeholder="Pilih dompet" options={wallets.map((w) => ({ value: w.id, label: w.name, disabled: w.id === from }))} /></Field>
+      </>}
       <Field label="Tanggal" error={errors.date} htmlFor="k-date"><TextInput id="k-date" type="date" value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} /></Field>
-      <p className="text-xs text-muted">Kontribusi dicatat sebagai transfer antar-dompet, jadi saldo total tidak berubah dan tidak dihitung sebagai pengeluaran.</p>
+      {mode === 'manual' && <Field label="Catatan (opsional)" htmlFor="k-note"><TextInput id="k-note" value={note} maxLength={120} placeholder="Mis. Uang celengan" onChange={(e) => setNote(e.target.value)} /></Field>}
+      <p className="text-xs text-muted">
+        {mode === 'wallet'
+          ? 'Kontribusi dicatat sebagai transfer antar-dompet, jadi saldo total tidak berubah dan tidak dihitung sebagai pengeluaran.'
+          : 'Dicatat langsung ke target, tanpa mengambil dari dompet mana pun. Saldo dompet tidak berubah.'}
+      </p>
       <Button type="submit" full>Simpan Kontribusi</Button>
     </form>
   )
@@ -150,7 +166,10 @@ export function GoalDetailPage() {
   if (!g) return <div><PageHeader title="Target" back="/lainnya/target" /><Card><EmptyState icon={Target} title="Target tidak ditemukan" action={<Link to="/lainnya/target"><Button variant="soft">Kembali</Button></Link>} /></Card></div>
 
   const p = goalProgress(g, s.transactions, now)
-  const contribs = goalContributions(g, s.transactions)
+  const entries = [
+    ...goalContributions(g, s.transactions).map((t) => ({ key: t.id, date: t.date, amount: t.amount, label: `${s.wallets.find((w) => w.id === t.walletId)?.name ?? ''} → ${s.wallets.find((w) => w.id === t.toWalletId)?.name ?? ''}`, manualId: '' })),
+    ...(g.manual ?? []).map((m) => ({ key: m.id, date: m.date, amount: m.amount, label: m.note ? `Manual · ${m.note}` : 'Manual', manualId: m.id })),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   const I = ICONS[g.icon]
   return (
     <div>
@@ -174,16 +193,22 @@ export function GoalDetailPage() {
       </Card>
 
       <Card className="mt-4">
-        <SectionHeader title="Riwayat Kontribusi" subtitle={`${contribs.length} kontribusi`} />
-        {contribs.length === 0 ? <p className="py-4 text-center text-sm text-muted">Belum ada kontribusi.</p> : (
+        <SectionHeader title="Riwayat Kontribusi" subtitle={`${entries.length} kontribusi`} />
+        {entries.length === 0 ? <p className="py-4 text-center text-sm text-muted">Belum ada kontribusi.</p> : (
           <ul className="divide-y divide-line">
-            {contribs.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <div className="min-w-0">
+            {entries.map((t) => (
+              <li key={t.key} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold">{formatDateShort(new Date(t.date))}</p>
-                  <p className="truncate text-xs text-muted">{s.wallets.find((w) => w.id === t.walletId)?.name} → {s.wallets.find((w) => w.id === t.toWalletId)?.name}</p>
+                  <p className="truncate text-xs text-muted">{t.label}</p>
                 </div>
                 <p className="tabular font-bold text-income">+{formatRupiah(t.amount)}</p>
+                {t.manualId && (
+                  <button type="button" aria-label="Hapus catatan manual" className="press grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-peach"
+                    onClick={() => { repository.removeManualSaving(g.id, t.manualId); toast('Catatan manual dihapus.') }}>
+                    <Trash2 size={16} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
