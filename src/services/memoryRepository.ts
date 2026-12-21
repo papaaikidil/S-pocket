@@ -59,7 +59,7 @@ export interface Repository {
   addGoal(input: { name: string; target: number; targetDate: string; icon: IconKey }): Goal
   updateGoal(id: string, patch: Partial<Pick<Goal, 'name' | 'target' | 'targetDate' | 'icon'>>): void
   deleteGoal(id: string): void
-  addContribution(goalId: string, input: { amount: number; walletId: string; toWalletId: string; date: string; note?: string }): Transaction
+  addContribution(goalId: string, input: { amount: number; walletId: string; toWalletId?: string; date: string; note?: string }): Transaction
   addManualSaving(goalId: string, input: { amount: number; date: string; note?: string }): void
   removeManualSaving(goalId: string, entryId: string): void
 
@@ -185,6 +185,7 @@ export class MemoryRepository implements Repository {
   updateTransaction(id: string, input: TransactionInput) {
     const old = this.state.transactions.find((t) => t.id === id)
     this.rejectDebtTx(old)
+    if (old && old.type === 'transfer' && !old.toWalletId && old.goalId) throw new Error('Ini kontribusi target tabungan. Hapus lalu catat ulang dari halaman Target Tabungan.')
     if (!old || old.voidedAt) throw new Error('Transaksi tidak ditemukan atau sudah dibatalkan.')
     const tx = this.makeTransaction({ ...input, goalId: input.goalId ?? old.goalId }, id)
     const now = new Date().toISOString()
@@ -329,14 +330,28 @@ export class MemoryRepository implements Repository {
       goals: this.state.goals.filter((g) => g.id !== id),
       transactions: this.state.transactions.map((t) => {
         if (t.goalId !== id) return t
+        // Kontribusi tanpa dompet tujuan dibatalkan agar uangnya kembali ke dompet asal.
+        if (!t.toWalletId) return t.voidedAt ? t : { ...t, voidedAt: new Date().toISOString() }
         const { goalId: _g, ...rest } = t
         return rest
       }),
     })
   }
 
-  addContribution(goalId: string, input: { amount: number; walletId: string; toWalletId: string; date: string; note?: string }) {
+  addContribution(goalId: string, input: { amount: number; walletId: string; toWalletId?: string; date: string; note?: string }) {
     if (!this.state.goals.some((g) => g.id === goalId)) throw new Error('Target tabungan tidak ditemukan.')
+    if (!input.toWalletId) {
+      // Tanpa dompet tujuan: uang keluar dari dompet asal dan langsung tercatat di target (bukan pengeluaran).
+      positiveInt(input.amount, 'Nominal')
+      if (!this.state.wallets.some((w) => w.id === input.walletId)) throw new Error('Pilih dompet asal.')
+      if (Number.isNaN(new Date(input.date).getTime())) throw new Error('Tanggal tidak valid.')
+      const tx: Transaction = {
+        id: uid('t'), type: 'transfer', amount: input.amount, date: input.date, note: (input.note ?? 'Kontribusi target').trim(),
+        walletId: input.walletId, goalId, createdAt: new Date().toISOString(),
+      }
+      this.commit({ transactions: [...this.state.transactions, tx] })
+      return tx
+    }
     return this.addTransaction({
       type: 'transfer', amount: input.amount, date: input.date, note: input.note ?? 'Kontribusi target',
       walletId: input.walletId, toWalletId: input.toWalletId, goalId,

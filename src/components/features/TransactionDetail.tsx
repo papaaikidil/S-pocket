@@ -33,7 +33,7 @@ export function TransactionDetail({ id, onClose }: { id: string; onClose: () => 
     ['Jenis', TYPE_LABEL[tx.type]],
     ['Tanggal', `${formatDateLong(d)}, ${formatTime(d)}`],
     ...(tx.type === 'transfer'
-      ? ([['Dari dompet', wallet], ['Ke dompet', toWallet ?? '-']] as Array<[string, string]>)
+      ? ([['Dari dompet', wallet], ['Ke dompet', toWallet ?? (tx.goalId ? 'Target tabungan (tanpa dompet)' : '-')]] as Array<[string, string]>)
       : tx.debtId
         ? ([['Terkait', v.title], ['Dompet', wallet]] as Array<[string, string]>)
         : ([['Kategori', v.title], ['Dompet', wallet]] as Array<[string, string]>)),
@@ -81,6 +81,8 @@ export function TransactionDetail({ id, onClose }: { id: string; onClose: () => 
       )}
       {tx.debtId ? (
         <Link to={`/lainnya/hutang/${tx.debtId}`} onClick={onClose} className="mt-5 block"><Button variant="soft" full>Kelola di Hutang Piutang</Button></Link>
+      ) : tx.type === 'transfer' && !tx.toWalletId && tx.goalId ? (
+        <Link to={`/lainnya/target/${tx.goalId}`} onClick={onClose} className="mt-5 block"><Button variant="soft" full>Kelola di Target Tabungan</Button></Link>
       ) : (
         <div className="mt-5 grid grid-cols-2 gap-3">
           <Button variant="soft" icon={<Pencil size={18} />} onClick={() => { onClose(); openEdit(tx.id) }}>Ubah</Button>

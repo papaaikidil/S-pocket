@@ -23,8 +23,8 @@ export function describeTransaction(t: Transaction, s: Pick<AppState, 'categorie
     }
   }
   if (t.type === 'transfer') {
-    const to = s.wallets.find((w) => w.id === t.toWalletId)?.name ?? 'Dompet'
     const goal = t.goalId ? s.goals.find((g) => g.id === t.goalId) : undefined
+    const to = t.toWalletId ? (s.wallets.find((w) => w.id === t.toWalletId)?.name ?? 'Dompet') : goal ? 'Target tabungan' : 'Dompet'
     return {
       title: goal ? `Tabungan: ${goal.name}` : debt ? (t.debtRole === 'payment' ? 'Cicil pinjaman dompet' : 'Pinjaman dompet') : 'Transfer',
       subtitle: `${wallet} → ${to}`,

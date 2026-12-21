@@ -69,7 +69,8 @@ export function parseBackup(json: string): BackupData {
     if (!isObj(t) || !isStr(t.id) || !['income', 'expense', 'transfer'].includes(String(t.type)) || !isInt(t.amount) || t.amount <= 0 || !isDate(t.date) || typeof t.note !== 'string' || !isStr(t.walletId) || !walletIds.has(t.walletId))
       throw new BackupError('Data transaksi tidak valid.')
     if (t.type === 'transfer') {
-      if (!isStr(t.toWalletId) || !walletIds.has(t.toWalletId)) throw new BackupError('Transfer merujuk dompet yang tidak ada.')
+      if (t.toWalletId === undefined && isStr(t.goalId)) { /* kontribusi target tanpa dompet tujuan */ }
+      else if (!isStr(t.toWalletId) || !walletIds.has(t.toWalletId)) throw new BackupError('Transfer merujuk dompet yang tidak ada.')
     } else if (isStr(t.debtId)) {
       if (!debtIds.has(t.debtId)) throw new BackupError('Transaksi merujuk hutang piutang yang tidak ada.')
     } else if (!isStr(t.categoryId) || !catIds.has(t.categoryId)) throw new BackupError('Transaksi merujuk kategori yang tidak ada.')

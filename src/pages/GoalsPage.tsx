@@ -68,12 +68,11 @@ function ContributionForm({ goalId, onDone }: { goalId: string; onDone: () => vo
   const s = useAppState()
   const toast = useToast()
   const wallets = s.wallets.filter((w) => !w.archived)
-  const savings = wallets.find((w) => /tabung/i.test(w.name)) ?? wallets[wallets.length - 1]
   const [mode, setMode] = useState<'wallet' | 'manual'>('wallet')
   const [note, setNote] = useState('')
   const [amount, setAmount] = useState(0)
-  const [from, setFrom] = useState(wallets.find((w) => w.id !== savings?.id)?.id ?? '')
-  const [to, setTo] = useState(savings?.id ?? '')
+  const [from, setFrom] = useState(wallets[0]?.id ?? '')
+  const [to, setTo] = useState('')
   const [date, setDate] = useState(toDateInput(new Date()))
   const [errors, setErrors] = useState<{ amount?: string; from?: string; to?: string; date?: string }>({})
 
@@ -83,15 +82,14 @@ function ContributionForm({ goalId, onDone }: { goalId: string; onDone: () => vo
     if (amount <= 0) errs.amount = 'Nominal harus lebih dari Rp 0.'
     if (mode === 'wallet') {
       if (!from) errs.from = 'Pilih dompet asal.'
-      if (!to) errs.to = 'Pilih dompet tujuan.'
-      else if (to === from) errs.to = 'Dompet tujuan harus berbeda dari dompet asal.'
+      if (to && to === from) errs.to = 'Dompet tujuan harus berbeda dari dompet asal.'
     }
     if (!isValidDateInput(date)) errs.date = 'Tanggal tidak valid.'
     setErrors(errs)
     if (Object.keys(errs).length) return
     try {
       if (mode === 'manual') repository.addManualSaving(goalId, { amount, date: dateInputToIso(date), note })
-      else repository.addContribution(goalId, { amount, walletId: from, toWalletId: to, date: dateInputToIso(date) })
+      else repository.addContribution(goalId, { amount, walletId: from, ...(to ? { toWalletId: to } : {}), date: dateInputToIso(date) })
       toast('Kontribusi tabungan dicatat.'); onDone()
     }
     catch (err) { toast(err instanceof Error ? err.message : 'Gagal menyimpan.', { kind: 'error' }) }
@@ -102,13 +100,17 @@ function ContributionForm({ goalId, onDone }: { goalId: string; onDone: () => vo
       <Field label="Nominal" error={errors.amount} htmlFor="k-amount"><AmountInput id="k-amount" value={amount} onChange={setAmount} invalid={!!errors.amount} /></Field>
       {mode === 'wallet' && <>
       <Field label="Ambil dari dompet" error={errors.from} htmlFor="k-from"><PickerField id="k-from" value={from} onChange={setFrom} placeholder="Pilih dompet" options={wallets.map((w) => ({ value: w.id, label: `${w.name} · ${formatRupiah(walletBalance(w, s.transactions))}`, disabled: w.id === to }))} /></Field>
-      <Field label="Simpan ke dompet" error={errors.to} htmlFor="k-to"><PickerField id="k-to" value={to} onChange={setTo} placeholder="Pilih dompet" options={wallets.map((w) => ({ value: w.id, label: w.name, disabled: w.id === from }))} /></Field>
+      <Field label="Simpan ke dompet (opsional)" error={errors.to} htmlFor="k-to">
+        <PickerField id="k-to" value={to} onChange={setTo} placeholder="Tidak dipindah ke dompet lain" options={[{ value: '', label: 'Tidak dipindah ke dompet lain' }, ...wallets.map((w) => ({ value: w.id, label: w.name, disabled: w.id === from }))]} />
+      </Field>
       </>}
       <Field label="Tanggal" error={errors.date} htmlFor="k-date"><TextInput id="k-date" type="date" value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} /></Field>
       {mode === 'manual' && <Field label="Catatan (opsional)" htmlFor="k-note"><TextInput id="k-note" value={note} maxLength={120} placeholder="Mis. Uang celengan" onChange={(e) => setNote(e.target.value)} /></Field>}
       <p className="text-xs text-muted">
         {mode === 'wallet'
-          ? 'Kontribusi dicatat sebagai transfer antar-dompet, jadi saldo total tidak berubah dan tidak dihitung sebagai pengeluaran.'
+          ? to
+            ? 'Dicatat sebagai transfer antar-dompet, jadi saldo total tidak berubah dan tidak dihitung sebagai pengeluaran.'
+            : 'Uang keluar dari dompet asal dan langsung tercatat di target. Tidak dihitung sebagai pengeluaran, tapi saldo dompet dan total berkurang.'
           : 'Dicatat langsung ke target, tanpa mengambil dari dompet mana pun. Saldo dompet tidak berubah.'}
       </p>
       <Button type="submit" full>Simpan Kontribusi</Button>
@@ -167,8 +169,8 @@ export function GoalDetailPage() {
 
   const p = goalProgress(g, s.transactions, now)
   const entries = [
-    ...goalContributions(g, s.transactions).map((t) => ({ key: t.id, date: t.date, amount: t.amount, label: `${s.wallets.find((w) => w.id === t.walletId)?.name ?? ''} → ${s.wallets.find((w) => w.id === t.toWalletId)?.name ?? ''}`, manualId: '' })),
-    ...(g.manual ?? []).map((m) => ({ key: m.id, date: m.date, amount: m.amount, label: m.note ? `Manual · ${m.note}` : 'Manual', manualId: m.id })),
+    ...goalContributions(g, s.transactions).map((t) => ({ key: t.id, date: t.date, amount: t.amount, label: `${s.wallets.find((w) => w.id === t.walletId)?.name ?? ''} → ${t.toWalletId ? (s.wallets.find((w) => w.id === t.toWalletId)?.name ?? '') : 'target'}`, manualId: '', txId: t.toWalletId ? '' : t.id })),
+    ...(g.manual ?? []).map((m) => ({ key: m.id, date: m.date, amount: m.amount, label: m.note ? `Manual · ${m.note}` : 'Manual', manualId: m.id, txId: '' })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   const I = ICONS[g.icon]
   return (
@@ -203,6 +205,16 @@ export function GoalDetailPage() {
                   <p className="truncate text-xs text-muted">{t.label}</p>
                 </div>
                 <p className="tabular font-bold text-income">+{formatRupiah(t.amount)}</p>
+                {t.txId && (
+                  <button type="button" aria-label="Batalkan kontribusi" className="press grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-peach"
+                    onClick={() => {
+                      const id = t.txId
+                      repository.voidTransaction(id)
+                      toast('Kontribusi dibatalkan, uang kembali ke dompet.', { actionLabel: 'Urungkan', onAction: () => { try { repository.restoreTransaction(id) } catch { /* sudah berubah */ } } })
+                    }}>
+                    <Trash2 size={16} />
+                  </button>
+                )}
                 {t.manualId && (
                   <button type="button" aria-label="Hapus catatan manual" className="press grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-peach"
                     onClick={() => { repository.removeManualSaving(g.id, t.manualId); toast('Catatan manual dihapus.') }}>
@@ -220,7 +232,7 @@ export function GoalDetailPage() {
         {sheet === 'edit' && <GoalForm id={g.id} onDone={() => setSheet(null)} />}
         {sheet === 'add' && <ContributionForm goalId={g.id} onDone={() => setSheet(null)} />}
       </Overlay>
-      <ConfirmDialog open={confirmDelete} title="Hapus target?" text="Target dihapus. Kontribusi yang sudah dicatat tetap ada sebagai transfer antar-dompet, dan saldo dompet tidak berubah." confirmLabel="Hapus"
+      <ConfirmDialog open={confirmDelete} title="Hapus target?" text="Target dihapus. Kontribusi yang berupa transfer ke dompet tetap ada sebagai transfer biasa. Kontribusi yang diambil dari dompet tanpa dompet tujuan dibatalkan, jadi uangnya kembali ke dompet asal." confirmLabel="Hapus"
         onConfirm={() => { repository.deleteGoal(g.id); toast('Target dihapus.'); navigate('/lainnya/target', { replace: true }) }} onCancel={() => setConfirmDelete(false)} />
     </div>
   )
