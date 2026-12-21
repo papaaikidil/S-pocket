@@ -159,7 +159,7 @@ export async function handle(req: Request, env: Env, store: Store, now = Date.no
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   const url = new URL(req.url)
   try {
-    if (url.pathname === '/health') return json({ ok: true }, 200, cors)
+    if (url.pathname === '/health') return json({ ok: true, adminConfigured: !!env.ADMIN_TOKEN, adminTokenLength: (env.ADMIN_TOKEN ?? '').length }, 200, cors)
     if (url.pathname === '/' || url.pathname === '/admin') return new Response(adminPage, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' } })
     if (url.pathname === '/admin/public-key' && req.method === 'GET') {
       const a = req.headers.get('Authorization') ?? ''

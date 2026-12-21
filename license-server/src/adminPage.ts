@@ -9,7 +9,7 @@ button{background:#8d4654;color:#fff;border:0;font-weight:600}button.s{backgroun
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#f6e3df;margin-left:6px}.bad{background:#c8435a;color:#fff}.err{color:#c8435a}
 </style></head><body><main>
 <h1>Admin Lisensi S-pocket</h1>
-<div class="card" id="login"><b>Masuk</b><input id="tok" type="password" placeholder="Token admin" autocomplete="off"><button id="go">Masuk</button><div class="err" id="lerr"></div></div>
+<div class="card" id="login"><b>Masuk</b><input id="tok" type="password" placeholder="Token admin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><label class="m"><input id="sh" type="checkbox" style="width:auto;margin:8px 6px 0 0"> Tampilkan ketikan</label><button id="go">Masuk</button><div class="err" id="lerr"></div></div>
 <div id="app" hidden>
 <div class="card"><b>Buat kode baru</b>
 <select id="plan"><option value="monthly">Bulanan (30 hari)</option><option value="yearly">Tahunan (365 hari)</option><option value="lifetime">Seumur hidup</option></select>
@@ -26,6 +26,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 async function load(){const d=await api('/admin/licenses');$('list').innerHTML=d.licenses.map(l=>'<div class="row"><div class="code">'+esc(l.code)+'<span class="tag'+(l.status==='revoked'?' bad':'')+'">'+(l.status==='revoked'?'dicabut':PL[l.plan])+'</span></div><div class="m">'+(l.device_name?'Perangkat: '+esc(l.device_name):'Belum diaktifkan')+' · sampai '+(l.activated_at?(l.expires_at?fmt(l.expires_at):'selamanya'):'-')+(l.note?' · '+esc(l.note):'')+'</div><div>'+
 (l.status==='revoked'?'<button class="s" data-a="restore" data-c="'+l.code+'">Pulihkan</button>':'<button class="s" data-a="revoke" data-c="'+l.code+'">Cabut</button>')+
 '<button class="s" data-a="reset-device" data-c="'+l.code+'">Reset perangkat</button><button class="s" data-a="extend" data-c="'+l.code+'">Perpanjang</button></div></div>').join('')||'<div class="m">Belum ada.</div>'}
+$('sh').onchange=()=>{$('tok').type=$('sh').checked?'text':'password'};
 $('go').onclick=async()=>{T=$('tok').value.trim();try{await load();$('login').hidden=true;$('app').hidden=false}catch(e){$('lerr').textContent=e.message}};
 $('mk').onclick=async()=>{try{const d=await api('/admin/licenses',{method:'POST',body:JSON.stringify({plan:$('plan').value,count:1,note:$('note').value})});$('made').textContent=d.licenses[0].code;$('note').value='';await load()}catch(e){$('made').textContent=e.message}};
 $('pk').onclick=async()=>{try{$('pkv').textContent=JSON.stringify((await api('/admin/public-key')).publicKey)}catch(e){$('pkv').textContent=e.message}};
