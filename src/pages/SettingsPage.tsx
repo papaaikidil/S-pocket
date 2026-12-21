@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Database, Eye, FlaskConical, Moon, Trash2 } from 'lucide-react'
+import { Check, Database, Eye, FlaskConical, Moon, Palette, Trash2 } from 'lucide-react'
+import { ACCENTS, isHex } from '../lib/palette'
 import { repository } from '../services/repository'
 import { usePrefs, type ThemePref } from '../context/PrefsContext'
 import { useToast } from '../context/ToastContext'
@@ -11,7 +12,7 @@ import { Segmented, Toggle } from '../components/ui/Controls'
 import { APP_VERSION } from './MorePage'
 
 export default function SettingsPage() {
-  const { theme, setTheme, hideBalance, setHideBalance } = usePrefs()
+  const { theme, setTheme, hideBalance, setHideBalance, accent, setAccent } = usePrefs()
   const toast = useToast()
   const [confirm, setConfirm] = useState<null | 'demo' | 'reset'>(null)
   return (
@@ -22,6 +23,33 @@ export default function SettingsPage() {
           <div className="flex items-center gap-2 font-bold"><Moon size={18} /> Tampilan</div>
           <p className="mb-3 mt-1 text-sm text-muted">Pilih tema terang, gelap, atau ikuti pengaturan perangkat.</p>
           <Segmented<ThemePref> label="Tema aplikasi" value={theme} onChange={setTheme} options={[{ value: 'light', label: 'Terang' }, { value: 'dark', label: 'Gelap' }, { value: 'system', label: 'Sistem' }]} />
+          <p className="mb-2 mt-5 text-sm font-semibold">Warna tema</p>
+          <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Warna tema">
+            {ACCENTS.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={accent === a.id}
+                aria-label={a.label}
+                title={a.label}
+                onClick={() => setAccent(a.id)}
+                className={`press grid h-11 w-11 place-items-center rounded-full text-white ring-offset-2 ring-offset-[var(--card)] transition-shadow ${accent === a.id ? 'ring-2 ring-[var(--ink)]' : ''}`}
+                style={{ background: a.swatch }}
+              >
+                {accent === a.id && <Check size={20} strokeWidth={3} />}
+              </button>
+            ))}
+            <label
+              title="Warna sendiri"
+              className={`press relative grid h-11 w-11 cursor-pointer place-items-center overflow-hidden rounded-full text-white ring-offset-2 ring-offset-[var(--card)] ${isHex(accent) ? 'ring-2 ring-[var(--ink)]' : ''}`}
+              style={{ background: isHex(accent) ? accent : 'conic-gradient(#e5484d, #f5a524, #46a758, #0090ff, #8e4ec6, #e5484d)' }}
+            >
+              {isHex(accent) ? <Check size={20} strokeWidth={3} /> : <Palette size={18} />}
+              <input type="color" aria-label="Pilih warna sendiri" value={isHex(accent) ? accent : '#8d4654'} onChange={(e) => setAccent(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-muted">Pilih warna siap pakai, atau ketuk lingkaran pelangi untuk warna sendiri.</p>
         </Card>
         <Card>
           <div className="flex items-center justify-between gap-4">
