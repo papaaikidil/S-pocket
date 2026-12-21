@@ -43,7 +43,7 @@ docs/design/    acuan desain UI
 ```
 
 ## Hosting
-**Utama: Cloudflare Pages** (domain di root, tanpa `VITE_BASE`). Build command `npm run build`, output `dist`, Node 22 (`.node-version`). Berkas `_headers` dan `_redirects` dipakai langsung.
+**Utama: Cloudflare Pages** (domain di root, tanpa `VITE_BASE`). Build command `npm run build`, output `dist`, Node 22 (`.node-version`). Memakai Workers Static Assets (`wrangler.jsonc`, fallback SPA bawaan); deploy command `npx wrangler deploy`. `_headers` dipakai langsung.
 
 ### Alternatif: GitHub Pages
 - `.github/workflows/deploy.yml` membangun dan menerbitkan ke GitHub Pages setiap push ke `main` (tes dijalankan dulu; jika gagal, tidak diterbitkan).
