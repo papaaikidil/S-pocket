@@ -1,8 +1,8 @@
 name: Deploy ke GitHub Pages
 
+# Hanya manual: hosting utama memakai Cloudflare Pages (build otomatis dari Cloudflare).
+# Aktifkan lagi `push:` jika ingin memakai GitHub Pages.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

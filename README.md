@@ -42,7 +42,10 @@ src/
 docs/design/    acuan desain UI
 ```
 
-## Hosting (GitHub Pages)
+## Hosting
+**Utama: Cloudflare Pages** (domain di root, tanpa `VITE_BASE`). Build command `npm run build`, output `dist`, Node 22 (`.node-version`). Berkas `_headers` dan `_redirects` dipakai langsung.
+
+### Alternatif: GitHub Pages
 - `.github/workflows/deploy.yml` membangun dan menerbitkan ke GitHub Pages setiap push ke `main` (tes dijalankan dulu; jika gagal, tidak diterbitkan).
 - Di repo: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 - Alamat: `https://<akun>.github.io/S-pocket/`. Pengaturan `VITE_BASE` otomatis; untuk hosting di root domain tidak perlu diisi.
