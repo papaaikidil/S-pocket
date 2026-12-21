@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ChevronRight, CloudUpload, Moon, PiggyBank, Settings, Tags, Target, Wallet, Info } from 'lucide-react'
+import { ChevronRight, CloudUpload, Moon, PiggyBank, Settings, Tags, Target, Wallet, Info, KeyRound } from 'lucide-react'
 import { useAppState } from '../hooks/useAppState'
 import { usePrefs, type ThemePref } from '../context/PrefsContext'
 import { Card } from '../components/ui/Card'
 import { ListRow } from '../components/ui/ListRow'
+import { license } from '../services/licenseInstance'
 import { Segmented } from '../components/ui/Controls'
 
 export const APP_VERSION = '0.1.0'
@@ -36,6 +37,7 @@ export default function MorePage() {
         </Card>
 
         <Card className="!p-2">
+          {license.enforced && <ListRow to="/lainnya/lisensi" icon={KeyRound} tint="#8D4654" title="Lisensi" subtitle="Status, perpanjang, pindah perangkat" />}
           <ListRow to="/lainnya/pengaturan" icon={Settings} tint="#93878A" title="Pengaturan" subtitle="Aplikasi, keamanan, dan lainnya" />
           <div className="flex items-center gap-3 px-3 py-2.5">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#D9A52026] text-[#D9A520]"><Moon size={22} /></span>

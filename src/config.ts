@@ -6,3 +6,11 @@ export const GOOGLE_CLIENT_ID: string =
 /** Hanya folder tersembunyi milik aplikasi di Drive pengguna; tidak bisa melihat berkas lain. */
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
 export const BACKUP_FILE_NAME = 'spocket-backup.json'
+
+/**
+ * Server lisensi (lihat folder license-server). Keduanya kosong = lisensi tidak diberlakukan
+ * (aplikasi berjalan bebas), sehingga versi yang sudah terpasang tidak terkunci sebelum server siap.
+ * Kunci publik aman diletakkan di kode: hanya bisa memeriksa tanda tangan, tidak bisa membuatnya.
+ */
+export const LICENSE_API: string = ((import.meta.env.VITE_LICENSE_API as string | undefined) || '').replace(/\/+$/, '')
+export const LICENSE_PUBLIC_KEY: string = (import.meta.env.VITE_LICENSE_PUBLIC_KEY as string | undefined) || ''

@@ -63,3 +63,7 @@ Tidak ada secret atau variabel lingkungan yang dibutuhkan pada tahap ini.
 
 ## Langkah berikutnya
 Lisensi (bulanan/tahunan/seumur hidup) dengan server kecil dan aplikasi admin terpisah.
+
+
+## Lisensi (penjualan)
+Sistem lisensi ada di `license-server/` (Cloudflare Worker + D1). Aplikasi meminta kode sekali, lalu memeriksa tiket bertanda tangan tanpa internet (masa tenggang 7 hari). Panduan deploy dan API admin: `license-server/README.md`. Selama `VITE_LICENSE_API` dan `VITE_LICENSE_PUBLIC_KEY` kosong, lisensi tidak diberlakukan.

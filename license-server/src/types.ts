@@ -1,0 +1,62 @@
+export type Plan = 'monthly' | 'yearly' | 'lifetime'
+
+export const PLAN_DAYS: Record<Plan, number | null> = { monthly: 30, yearly: 365, lifetime: null }
+
+export interface LicenseRow {
+  code: string
+  plan: Plan
+  status: 'active' | 'revoked'
+  duration_days: number | null
+  created_at: number
+  activated_at: number | null
+  expires_at: number | null
+  device_id: string | null
+  device_name: string | null
+  last_seen: number | null
+  last_transfer_at: number | null
+  note: string | null
+}
+
+/** Penyimpanan lisensi. Implementasi produksi memakai D1; tes memakai memori. */
+export interface Store {
+  get(code: string): Promise<LicenseRow | null>
+  insert(rows: LicenseRow[]): Promise<void>
+  update(code: string, patch: Partial<Omit<LicenseRow, 'code'>>): Promise<void>
+  list(limit: number): Promise<LicenseRow[]>
+}
+
+export interface Env {
+  DB: D1Database
+  /** JWK privat ECDSA P-256 (secret). */
+  LICENSE_PRIVATE_JWK: string
+  /** Token admin (secret). */
+  ADMIN_TOKEN: string
+  /** Daftar origin yang diizinkan, dipisah koma. */
+  ALLOWED_ORIGINS?: string
+}
+
+/** Tiket yang ditandatangani server dan diperiksa aplikasi tanpa internet. Semua waktu dalam ms epoch. */
+export interface TicketPayload {
+  v: 1
+  code: string
+  deviceId: string
+  plan: Plan
+  /** Akhir masa lisensi, null = seumur hidup. */
+  exp: number | null
+  /** Waktu tiket diterbitkan. */
+  iat: number
+  /** Tiket dianggap kedaluwarsa setelah ini (masa tenggang offline). */
+  until: number
+}
+
+// Tipe minimal D1 agar tidak butuh paket tambahan.
+export interface D1Database {
+  prepare(sql: string): D1Statement
+  batch(stmts: D1Statement[]): Promise<unknown[]>
+}
+export interface D1Statement {
+  bind(...values: unknown[]): D1Statement
+  first<T = unknown>(): Promise<T | null>
+  all<T = unknown>(): Promise<{ results: T[] }>
+  run(): Promise<unknown>
+}

@@ -105,7 +105,15 @@ export class MemoryRepository implements Repository {
   /** Dipanggil setelah setiap perubahan state; subclass menyimpan perbedaannya ke penyimpanan permanen. */
   protected onCommit(_prev: AppState, _next: AppState): void {}
 
+  /** Mengembalikan pesan bila perubahan harus ditolak (mis. lisensi habis), atau null bila boleh. */
+  writeGuard: (() => string | null) | null = null
+
   protected commit(patch: Partial<AppState>) {
+    const blocked = this.writeGuard?.()
+    if (blocked) {
+      this.emitError(blocked)
+      throw new Error(blocked)
+    }
     const prev = this.state
     this.state = { ...prev, ...patch }
     this.onCommit(prev, this.state)

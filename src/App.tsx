@@ -17,6 +17,7 @@ const GoalDetailPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ def
 const BackupPage = lazy(() => import('./pages/BackupPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const LicensePage = lazy(() => import('./pages/LicensePage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 const Fallback = () => (
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="lainnya/target/:id" element={<GoalDetailPage />} />
           <Route path="lainnya/backup" element={<BackupPage />} />
           <Route path="lainnya/pengaturan" element={<SettingsPage />} />
+          <Route path="lainnya/lisensi" element={<LicensePage />} />
           <Route path="lainnya/profil" element={<ProfilePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "s-pocket-license",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "spocket-license", "database_id": "GANTI_DENGAN_ID_D1" }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://s-pocket.muhammadwildanmaulana95.workers.dev,http://localhost:5173"
+  }
+}
