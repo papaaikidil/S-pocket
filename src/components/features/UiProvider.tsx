@@ -6,6 +6,7 @@ import { Overlay } from '../ui/Overlay'
 import { TransactionForm } from './TransactionForm'
 import { TransactionDetail } from './TransactionDetail'
 import { Notifications } from './Notifications'
+import { UpdateBanner } from './UpdateBanner'
 import type { TxType } from '../../types'
 
 interface FormSheet { key: number; editId?: string; type?: TxType }
@@ -44,6 +45,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   return (
     <UiContext.Provider value={api}>
       {children}
+      <UpdateBanner />
       <Overlay open={!!form} onClose={closeForm} title={f?.editId ? 'Ubah Transaksi' : 'Tambah Transaksi'}>
         {f && <TransactionForm key={f.key} editId={f.editId} initialType={f.type} onDone={closeForm} />}
       </Overlay>

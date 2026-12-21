@@ -8,11 +8,13 @@ import { ToastProvider } from './context/ToastContext'
 import { UiProvider } from './components/features/UiProvider'
 import { repository } from './services/repository'
 import { driveSync } from './services/sync'
+import { initPwa } from './services/pwa'
 
 // Catatan: sengaja tanpa <StrictMode> karena pengelola tombol Back pada jendela
 // (Overlay) memakai history API yang tidak aman dijalankan dua kali.
 await repository.init()
 driveSync.start()
+initPwa()
 window.addEventListener('online', () => driveSync.onOnline())
 // Token Google habis tiap ±1 jam. Ketukan apa pun (gerakan pengguna) dipakai untuk memperbarui diam-diam.
 window.addEventListener('pointerdown', () => void driveSync.resume(false), { passive: true })
