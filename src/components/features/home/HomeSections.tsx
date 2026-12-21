@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, Bell, Eye, EyeOff, PiggyBank, Receipt, Target, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Bell, Eye, EyeOff, Bird, Receipt, Target, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import { useAppState, useNow } from '../../../hooks/useAppState'
 import { usePrefs } from '../../../context/PrefsContext'
 import { useUi } from '../../../context/UiContext'
@@ -144,7 +144,7 @@ export function BudgetCard() {
     <Card>
       <SectionHeader title="Anggaran" to="/lainnya/anggaran" subtitle={s.budgets.length ? `${rows.length} dari ${s.budgets.length} anggaran` : undefined} />
       {rows.length === 0 ? (
-        <EmptyState icon={PiggyBank} title="Belum ada anggaran" text="Atur batas pengeluaran per kategori agar tidak boncos." action={<Link to="/lainnya/anggaran"><Button size="sm">Atur Anggaran</Button></Link>} />
+        <EmptyState icon={Bird} title="Belum ada anggaran" text="Atur batas pengeluaran per kategori agar tidak boncos." action={<Link to="/lainnya/anggaran"><Button size="sm">Atur Anggaran</Button></Link>} />
       ) : (
         <>
           {overview.limit > 0 && (

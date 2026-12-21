@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { PiggyBank, Plus, Trash2 } from 'lucide-react'
+import { Bird, Plus, Trash2 } from 'lucide-react'
 import { useAppState, useNow } from '../hooks/useAppState'
 import { repository } from '../services/repository'
 import { useToast } from '../context/ToastContext'
@@ -80,7 +80,7 @@ export default function BudgetsPage() {
         <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-expense" />Terlampaui (≥ 100%)</span>
       </div>
       {rows.length === 0 ? (
-        <Card><EmptyState icon={PiggyBank} title="Belum ada anggaran" text="Tetapkan batas pengeluaran per kategori. Kamu akan diberi peringatan saat hampir habis." action={<Button onClick={() => setSheet({})}>Buat Anggaran</Button>} /></Card>
+        <Card><EmptyState icon={Bird} title="Belum ada anggaran" text="Tetapkan batas pengeluaran per kategori. Kamu akan diberi peringatan saat hampir habis." action={<Button onClick={() => setSheet({})}>Buat Anggaran</Button>} /></Card>
       ) : (
         <div className="space-y-3">
           {rows.map(({ b, u, c }) => (

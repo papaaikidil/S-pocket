@@ -1,6 +1,6 @@
 import {
   Baby, Banknote, Bike, Briefcase, Car, Coffee, Gamepad2, Gift, GraduationCap, HeartPulse, House,
-  Landmark, PawPrint, PiggyBank, Plane, Shirt, ShoppingCart, Smartphone, Store, Tag, Utensils,
+  Landmark, PawPrint, Bird, Plane, Shirt, ShoppingCart, Smartphone, Store, Tag, Utensils,
   Wallet, Wrench, Zap, type LucideIcon,
 } from 'lucide-react'
 import type { IconKey } from '../types'
@@ -8,7 +8,7 @@ import type { IconKey } from '../types'
 export const ICONS: Record<IconKey, LucideIcon> = {
   utensils: Utensils, car: Car, cart: ShoppingCart, zap: Zap, phone: Smartphone, wallet: Wallet,
   briefcase: Briefcase, gift: Gift, heart: HeartPulse, game: Gamepad2, school: GraduationCap,
-  home: House, cash: Banknote, store: Store, piggy: PiggyBank, plane: Plane, shirt: Shirt,
+  home: House, cash: Banknote, store: Store, piggy: Bird, plane: Plane, shirt: Shirt,
   coffee: Coffee, tag: Tag, bank: Landmark, bike: Bike, baby: Baby, paw: PawPrint, wrench: Wrench,
 }
 
