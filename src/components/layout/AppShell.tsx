@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, ChartNoAxesColumn, HandCoins, House, Menu, PiggyBank, Plus, Receipt, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, ChartNoAxesColumn, HandCoins, House, Menu, Coins, Plus, Receipt, Wallet, type LucideIcon } from 'lucide-react'
 import { useAppState } from '../../hooks/useAppState'
 import { useUi } from '../../context/UiContext'
 import { HOLD_ANIMATION, startAnimationsAfterPaint } from '../../lib/motion'
@@ -73,7 +73,7 @@ function AddMenu() {
   const items: Array<{ label: string; icon: LucideIcon; run: () => void }> = [
     { label: 'Transfer antar dompet', icon: ArrowLeftRight, run: () => openAdd('transfer') },
     { label: 'Hutang piutang', icon: HandCoins, run: () => navigate('/lainnya/hutang?tambah=1') },
-    { label: 'Menabung', icon: PiggyBank, run: saving },
+    { label: 'Menabung', icon: Coins, run: saving },
     { label: 'Transaksi', icon: Receipt, run: () => openAdd() },
   ]
   return (
