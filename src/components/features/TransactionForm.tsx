@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ScanLine, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, Loader2, ScanLine, X } from 'lucide-react'
 import { useAppState } from '../../hooks/useAppState'
 import { repository } from '../../services/repository'
 import { useToast } from '../../context/ToastContext'
@@ -8,6 +8,8 @@ import { validateTransaction, MAX_NOTE, type TxErrors } from '../../lib/validati
 import { CategoryBadge } from '../ui/CategoryBadge'
 import { AmountInput, Field, PickerField, TextArea, TextInput } from '../ui/Controls'
 import { Button } from '../ui/Button'
+import { formatRupiah } from '../../lib/format'
+import type { OcrProgress } from '../../lib/ocr'
 import type { AppState, Transaction, TxType } from '../../types'
 
 const TYPES: Array<{ value: TxType; label: string; icon: typeof ArrowUpRight; tone: string }> = [
@@ -58,9 +60,17 @@ export function TransactionForm({ editId, initialType = 'expense', onDone }: Pro
   const [errors, setErrors] = useState<TxErrors>({})
   const [submitted, setSubmitted] = useState(false)
   const [receipt, setReceipt] = useState<{ url: string; name: string } | null>(null)
+  const [scan, setScan] = useState<
+    | { status: 'busy'; progress: OcrProgress }
+    | { status: 'done'; alternatives: number[]; found: string[] }
+    | { status: 'error'; message: string }
+    | null
+  >(null)
+  const abortRef = useRef<AbortController | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => () => { if (receipt) URL.revokeObjectURL(receipt.url) }, [receipt])
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const categories = state.categories.filter((c) => c.type === type && (!c.archived || c.id === editing?.categoryId))
   const selectedCat = categories.find((c) => c.id === categoryId)
@@ -95,6 +105,38 @@ export function TransactionForm({ editId, initialType = 'expense', onDone }: Pro
     if (file.size > 10 * 1024 * 1024) return toast('Ukuran foto maksimal 10 MB.', { kind: 'error' })
     if (receipt) URL.revokeObjectURL(receipt.url)
     setReceipt({ url: URL.createObjectURL(file), name: file.name })
+    void runScan(file)
+  }
+
+  const runScan = async (file: File) => {
+    abortRef.current?.abort()
+    const ctl = new AbortController()
+    abortRef.current = ctl
+    setScan({ status: 'busy', progress: { stage: 'prepare', percent: 0 } })
+    try {
+      // Mesin OCR dimuat hanya saat dipakai, agar aplikasi tetap ringan.
+      const { scanReceipt } = await import('../../lib/ocr')
+      const { guess } = await scanReceipt(file, (progress) => { if (!ctl.signal.aborted) setScan({ status: 'busy', progress }) }, ctl.signal)
+      if (ctl.signal.aborted) return
+      const found: string[] = []
+      // Struk selalu pengeluaran; pindahkan jenis bila sedang di Pemasukan.
+      let nextType = type
+      if (type !== 'expense') {
+        nextType = 'expense'
+        setType('expense')
+        setErrors({})
+      }
+      const catOk = guess.categoryId && state.categories.some((c) => c.id === guess.categoryId && c.type === 'expense' && !c.archived)
+      setCategoryId(catOk ? guess.categoryId : nextType === type ? categoryId : catFor('expense'))
+      if (guess.total > 0) { setAmount(guess.total); found.push('nominal') }
+      if (guess.date) { setDate(guess.date); found.push('tanggal') }
+      if (guess.merchant && !note.trim()) { setNote(guess.merchant); found.push('toko') }
+      if (catOk) found.push('kategori')
+      setScan({ status: 'done', alternatives: guess.alternatives, found })
+    } catch (err) {
+      if (ctl.signal.aborted) return
+      setScan({ status: 'error', message: err instanceof Error ? err.message : 'Gagal membaca struk.' })
+    }
   }
 
   const submit = (e: FormEvent) => {
@@ -157,13 +199,39 @@ export function TransactionForm({ editId, initialType = 'expense', onDone }: Pro
           ) : (
             <div className="flex items-start gap-3 rounded-2xl border border-line bg-field p-3">
               <img src={receipt.url} alt="Foto struk" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="flex items-center gap-1.5 font-semibold"><Camera size={15} /> Foto struk dipilih</p>
-                <p className="mt-0.5 text-muted">
-                  Pembacaan otomatis (OCR) belum tersedia di versi ini, jadi isi nominal, tanggal, dan kategori secara manual. Foto belum disimpan bersama transaksi.
-                </p>
+              <div className="min-w-0 flex-1 text-sm" aria-live="polite">
+                {scan?.status === 'busy' && (
+                  <>
+                    <p className="flex items-center gap-1.5 font-semibold"><Loader2 size={15} className="animate-spin" /> Membaca struk…</p>
+                    <p className="mt-0.5 text-muted">
+                      {scan.progress.stage === 'prepare' ? 'Menyiapkan foto' : scan.progress.stage === 'load' ? 'Memuat mesin baca (pertama kali agak lama, ±13 MB)' : `Membaca teks ${scan.progress.percent}%`}
+                    </p>
+                  </>
+                )}
+                {scan?.status === 'done' && (
+                  <>
+                    <p className="flex items-center gap-1.5 font-semibold"><Camera size={15} /> {scan.found.length ? `Terbaca: ${scan.found.join(', ')}` : 'Teks struk tidak terbaca jelas'}</p>
+                    <p className="mt-0.5 text-muted">Hasil hanya tebakan. Periksa nominal, tanggal, dan kategori sebelum menyimpan. Foto tidak disimpan.</p>
+                    {scan.alternatives.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <span className="w-full text-xs text-muted">Bukan itu? Pilih nominal lain:</span>
+                        {scan.alternatives.map((n) => (
+                          <button key={n} type="button" onClick={() => setAmount(n)} className="press rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold">
+                            {formatRupiah(n)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+                {scan?.status === 'error' && (
+                  <>
+                    <p className="flex items-center gap-1.5 font-semibold text-expense"><Camera size={15} /> Struk gagal dibaca</p>
+                    <p className="mt-0.5 text-muted">{scan.message} Isi manual saja, atau coba foto ulang yang lebih terang dan lurus.</p>
+                  </>
+                )}
               </div>
-              <button type="button" aria-label="Hapus foto struk" onClick={() => { URL.revokeObjectURL(receipt.url); setReceipt(null) }} className="press grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-peach">
+              <button type="button" aria-label="Hapus foto struk" onClick={() => { abortRef.current?.abort(); URL.revokeObjectURL(receipt.url); setReceipt(null); setScan(null) }} className="press grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-peach">
                 <X size={18} />
               </button>
             </div>

@@ -34,9 +34,18 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
         navigateFallback: `${base}index.html`,
+        // Mesin OCR (~13 MB) tidak ikut diunduh saat pemasangan; baru di-cache ketika Scan Struk dipakai pertama kali.
+        globIgnores: ['ocr/**'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         // Hanya berkas aplikasi sendiri yang di-cache. Google/Drive tidak pernah disentuh service worker.
-        runtimeCaching: [],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith(`${base}ocr/`),
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr-v1', expiration: { maxEntries: 12 }, cacheableResponse: { statuses: [200] } },
+          },
+        ],
       },
     }),
   ],

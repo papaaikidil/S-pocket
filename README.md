@@ -67,3 +67,11 @@ Lisensi (bulanan/tahunan/seumur hidup) dengan server kecil dan aplikasi admin te
 
 ## Lisensi (penjualan)
 Sistem lisensi ada di `license-server/` (Cloudflare Worker + D1). Aplikasi meminta kode sekali, lalu memeriksa tiket bertanda tangan tanpa internet (masa tenggang 7 hari). Panduan deploy dan API admin: `license-server/README.md`. Selama `VITE_LICENSE_API` dan `VITE_LICENSE_PUBLIC_KEY` kosong, lisensi tidak diberlakukan.
+
+## Scan struk (OCR)
+
+Tombol **Scan Struk** di form transaksi membaca foto struk langsung di HP dengan Tesseract.js (bahasa Indonesia),
+tanpa mengirim foto ke server mana pun. Mesin OCR dan data bahasa (~13 MB) disalin ke `public/ocr` oleh
+`scripts/copy-ocr.mjs` (otomatis saat `dev`/`build`/`test`), dimuat hanya saat fitur dipakai, lalu di-cache
+service worker (`ocr-v1`). Hasil (nominal, tanggal, toko, kategori) hanyalah tebakan untuk diperiksa pengguna;
+foto tidak disimpan.
