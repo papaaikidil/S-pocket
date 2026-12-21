@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChartNoAxesColumn, House, Menu, Plus, Receipt, Wallet, type LucideIcon } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeftRight, ChartNoAxesColumn, HandCoins, House, Menu, PiggyBank, Plus, Receipt, Wallet, type LucideIcon } from 'lucide-react'
+import { useAppState } from '../../hooks/useAppState'
 import { useUi } from '../../context/UiContext'
 import { HOLD_ANIMATION, startAnimationsAfterPaint } from '../../lib/motion'
 
@@ -49,8 +50,59 @@ function NavItem({ item }: { item: Item }) {
   )
 }
 
-function BottomNav() {
+/** Tombol + melayang: membuka pilihan apa yang mau dicatat. */
+function AddMenu() {
   const { openAdd } = useUi()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const s = useAppState()
+  const [open, setOpen] = useState(false)
+  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  const choose = (fn: () => void) => () => { setOpen(false); fn() }
+  const saving = () => {
+    if (s.goals.length === 1) navigate(`/lainnya/target/${s.goals[0]!.id}?tambah=1`)
+    else navigate(s.goals.length ? '/lainnya/target?pilih=1' : '/lainnya/target')
+  }
+  const items: Array<{ label: string; icon: LucideIcon; run: () => void }> = [
+    { label: 'Transfer antar dompet', icon: ArrowLeftRight, run: () => openAdd('transfer') },
+    { label: 'Hutang piutang', icon: HandCoins, run: () => navigate('/lainnya/hutang?tambah=1') },
+    { label: 'Menabung', icon: PiggyBank, run: saving },
+    { label: 'Transaksi', icon: Receipt, run: () => openAdd() },
+  ]
+  return (
+    <div className="lg:hidden">
+      {open && <div className="fixed inset-0 z-40 bg-[var(--overlay)] anim-overlay-in" onClick={() => setOpen(false)} aria-hidden />}
+      {open && (
+        <div role="menu" aria-label="Tambah" className="fixed right-4 z-40 flex flex-col items-end gap-3" style={{ bottom: 'calc(68px + env(safe-area-inset-bottom) + 16px + 56px + 14px)' }}>
+          {items.map((it) => (
+            <button key={it.label} role="menuitem" onClick={choose(it.run)} className="press flex items-center gap-3 rounded-full bg-surface py-2 pl-5 pr-2 font-semibold shadow-[0_6px_18px_rgba(48,39,42,0.18)]">
+              {it.label}
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-peach text-accent"><it.icon size={20} /></span>
+            </button>
+          ))}
+        </div>
+      )}
+      <button
+        aria-label={open ? 'Tutup menu tambah' : 'Tambah'}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="press fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-white shadow-[0_8px_22px_rgba(141,70,84,0.4)]"
+        style={{ bottom: 'calc(68px + env(safe-area-inset-bottom) + 16px)' }}
+      >
+        <Plus size={28} strokeWidth={2.6} className={`transition-transform duration-200 ${open ? 'rotate-45' : ''}`} />
+      </button>
+    </div>
+  )
+}
+
+function BottomNav() {
   return (
     <>
       <nav
@@ -62,14 +114,7 @@ function BottomNav() {
           {ITEMS.map((i) => <NavItem key={i.to} item={i} />)}
         </div>
       </nav>
-      <button
-        aria-label="Tambah transaksi"
-        onClick={() => openAdd()}
-        className="press fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-white shadow-[0_8px_22px_rgba(141,70,84,0.4)] lg:hidden"
-        style={{ bottom: 'calc(68px + env(safe-area-inset-bottom) + 16px)' }}
-      >
-        <Plus size={28} strokeWidth={2.6} />
-      </button>
+      <AddMenu />
     </>
   )
 }

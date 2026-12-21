@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeftRight, HandCoins, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAppState } from '../hooks/useAppState'
 import { repository } from '../services/repository'
@@ -125,7 +125,9 @@ function SummaryTile({ label, value, tone }: { label: string; value: number; ton
 export function DebtsPage() {
   const s = useAppState()
   const navigate = useNavigate()
-  const [adding, setAdding] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [adding, setAdding] = useState(params.get('tambah') === '1')
+  useEffect(() => { if (params.has('tambah')) setParams({}, { replace: true }) }, [params, setParams])
   const [filter, setFilter] = useState<Filter>('aktif')
   const today = todayInput()
   const totals = debtTotals(s)

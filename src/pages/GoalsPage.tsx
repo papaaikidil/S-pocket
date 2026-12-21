@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Pencil, Plus, Target, Trash2 } from 'lucide-react'
 import { useAppState, useNow } from '../hooks/useAppState'
 import { repository } from '../services/repository'
@@ -113,9 +113,11 @@ export function GoalsPage() {
   const s = useAppState()
   const now = useNow()
   const [adding, setAdding] = useState(false)
+  const [params] = useSearchParams()
   return (
     <div>
       <PageHeader title="Target Tabungan" back="/lainnya" right={<Button size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Tambah</Button>} />
+      {params.get('pilih') === '1' && s.goals.length > 1 && <p className="mb-3 rounded-2xl bg-peach/70 px-4 py-3 text-sm font-semibold text-accent">Pilih target yang mau ditabung, lalu tekan Tambah Kontribusi.</p>}
       {s.goals.length === 0 ? (
         <Card><EmptyState icon={Target} title="Belum ada target" text="Buat target tabungan, tentukan nominal dan tanggalnya, lalu cicil sedikit demi sedikit." action={<Button onClick={() => setAdding(true)}>Buat Target</Button>} /></Card>
       ) : (
@@ -151,7 +153,9 @@ export function GoalDetailPage() {
   const now = useNow()
   const toast = useToast()
   const navigate = useNavigate()
-  const [sheet, setSheet] = useState<'edit' | 'add' | null>(null)
+  const [params, setParams] = useSearchParams()
+  const [sheet, setSheet] = useState<'edit' | 'add' | null>(params.get('tambah') === '1' ? 'add' : null)
+  useEffect(() => { if (params.has('tambah')) setParams({}, { replace: true }) }, [params, setParams])
   const lastSheet = useRef<'edit' | 'add'>('add')
   if (sheet) lastSheet.current = sheet
   const [confirmDelete, setConfirmDelete] = useState(false)
