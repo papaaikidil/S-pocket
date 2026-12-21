@@ -64,3 +64,11 @@ export function normalizeCode(input: string): string {
   if (s.length !== 12) return ''
   return `SPK-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`
 }
+
+/** Membuat pasangan kunci tanda tangan baru (JWK). */
+export async function generateKeyPair(): Promise<{ privateJwk: string; publicJwk: string }> {
+  const k = await crypto.subtle.generateKey(ALGO, true, ['sign', 'verify'])
+  const pub = (await crypto.subtle.exportKey('jwk', k.publicKey)) as JsonWebKey
+  const prv = await crypto.subtle.exportKey('jwk', k.privateKey)
+  return { privateJwk: JSON.stringify(prv), publicJwk: JSON.stringify({ kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y }) }
+}

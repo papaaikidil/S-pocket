@@ -23,12 +23,15 @@ export interface Store {
   insert(rows: LicenseRow[]): Promise<void>
   update(code: string, patch: Partial<Omit<LicenseRow, 'code'>>): Promise<void>
   list(limit: number): Promise<LicenseRow[]>
+  getSetting(key: string): Promise<string | null>
+  /** Menyimpan hanya bila belum ada (aman bila dua permintaan berlomba). */
+  addSetting(key: string, value: string): Promise<void>
 }
 
 export interface Env {
   DB: D1Database
-  /** JWK privat ECDSA P-256 (secret). */
-  LICENSE_PRIVATE_JWK: string
+  /** Opsional: JWK privat ECDSA P-256. Bila kosong, server membuat dan menyimpan kunci sendiri di D1. */
+  LICENSE_PRIVATE_JWK?: string
   /** Token admin (secret). */
   ADMIN_TOKEN: string
   /** Daftar origin yang diizinkan, dipisah koma. */

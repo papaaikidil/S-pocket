@@ -17,4 +17,11 @@ export class MemoryStore implements Store {
   async list(limit: number) {
     return [...this.rows.values()].sort((a, b) => b.created_at - a.created_at).slice(0, limit)
   }
+  settings = new Map<string, string>()
+  async getSetting(key: string) {
+    return this.settings.get(key) ?? null
+  }
+  async addSetting(key: string, value: string) {
+    if (!this.settings.has(key)) this.settings.set(key, value)
+  }
 }

@@ -1,4 +1,5 @@
-import { generateCode, normalizeCode, safeEqual, signTicket } from './crypto'
+import { generateCode, generateKeyPair, normalizeCode, safeEqual, signTicket } from './crypto'
+import { adminPage } from './adminPage'
 import { PLAN_DAYS, type Env, type LicenseRow, type Plan, type Store, type TicketPayload } from './types'
 
 const DAY = 86_400_000
@@ -46,10 +47,23 @@ function str(v: unknown, min: number, max: number, label: string): string {
   return v
 }
 
-async function issue(row: LicenseRow, deviceId: string, env: Env, now: number): Promise<Json> {
+/** Kunci tanda tangan: dari secret bila ada, selain itu dibuat sekali dan disimpan di D1 (tidak pernah keluar dari Cloudflare). */
+async function signingKeys(env: Env, store: Store): Promise<{ privateJwk: string; publicJwk: string | null }> {
+  if (env.LICENSE_PRIVATE_JWK) return { privateJwk: env.LICENSE_PRIVATE_JWK, publicJwk: null }
+  let prv = await store.getSetting('signing_private')
+  if (!prv) {
+    const k = await generateKeyPair()
+    await store.addSetting('signing_private', k.privateJwk)
+    await store.addSetting('signing_public', k.publicJwk)
+    prv = await store.getSetting('signing_private')
+  }
+  return { privateJwk: prv!, publicJwk: await store.getSetting('signing_public') }
+}
+
+async function issue(row: LicenseRow, deviceId: string, env: Env, store: Store, now: number): Promise<Json> {
   const until = Math.min(now + TICKET_DAYS * DAY, row.expires_at ?? Infinity)
   const payload: TicketPayload = { v: 1, code: row.code, deviceId, plan: row.plan, exp: row.expires_at, iat: now, until }
-  return { ticket: await signTicket(payload, env.LICENSE_PRIVATE_JWK), plan: row.plan, expiresAt: row.expires_at, until }
+  return { ticket: await signTicket(payload, (await signingKeys(env, store)).privateJwk), plan: row.plan, expiresAt: row.expires_at, until }
 }
 
 type Kind = 'activate' | 'refresh' | 'transfer'
@@ -82,7 +96,7 @@ async function claim(kind: Kind, body: Json, env: Env, store: Store, now: number
     patch.expires_at = row.duration_days === null ? null : now + row.duration_days * DAY
   }
   await store.update(code, patch)
-  return issue({ ...row, ...patch }, deviceId, env, now)
+  return issue({ ...row, ...patch }, deviceId, env, store, now)
 }
 
 async function release(body: Json, store: Store): Promise<Json> {
@@ -146,6 +160,13 @@ export async function handle(req: Request, env: Env, store: Store, now = Date.no
   const url = new URL(req.url)
   try {
     if (url.pathname === '/health') return json({ ok: true }, 200, cors)
+    if (url.pathname === '/' || url.pathname === '/admin') return new Response(adminPage, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' } })
+    if (url.pathname === '/admin/public-key' && req.method === 'GET') {
+      const a = req.headers.get('Authorization') ?? ''
+      if (!env.ADMIN_TOKEN || !(await safeEqual(a, `Bearer ${env.ADMIN_TOKEN}`))) throw new HttpError(401, 'unauthorized', 'Tidak berwenang.')
+      const k = await signingKeys(env, store)
+      return json({ publicKey: k.publicJwk }, 200, cors)
+    }
     if (url.pathname.startsWith('/admin/')) return json(await admin(req, url, env, store, now), 200, cors)
     if (req.method !== 'POST') throw new HttpError(405, 'method', 'Metode tidak didukung.')
     const body = await readBody(req)

@@ -8,21 +8,18 @@ Worker kecil di Cloudflare + database D1 (gratis). Hanya menyimpan: kode lisensi
 3. Aplikasi memeriksa tanda tangan tiket **tanpa internet**, dan memperbarui tiket diam-diam saat online. Tanpa internet lebih dari 7 hari, aplikasi jadi baca-saja sampai online lagi.
 4. Masa lisensi habis / dicabut / dipakai perangkat lain: data tetap bisa dilihat dan diunduh, tetapi tidak bisa diubah.
 
-## Deploy (sekali saja)
-```bash
-cd license-server
-npm i -D wrangler            # atau: npx wrangler ...
-npx wrangler login
-npx wrangler d1 create spocket-license        # salin database_id ke wrangler.jsonc
-npx wrangler d1 execute spocket-license --remote --file=./schema.sql
-node scripts/gen-keys.mjs                      # menghasilkan kunci PUBLIC dan PRIVATE
-npx wrangler secret put LICENSE_PRIVATE_JWK    # tempel kunci PRIVATE
-npx wrangler secret put ADMIN_TOKEN            # isi dengan kata sandi panjang acak buatan sendiri
-npx wrangler deploy
-```
-Lalu isi `VITE_LICENSE_API` (alamat worker) dan `VITE_LICENSE_PUBLIC_KEY` (kunci PUBLIC) pada build aplikasi, atau tulis langsung sebagai nilai bawaan di `src/config.ts`. Selama keduanya kosong, aplikasi tidak memberlakukan lisensi.
+## Deploy (sekali saja, bisa dari HP lewat dashboard Cloudflare)
+1. **Database**: Storage & Databases → D1 → Create database, nama `spocket-license`. Buka tab Console, tempel isi `schema.sql`, jalankan. Salin *Database ID* ke `database_id` di `wrangler.jsonc`, lalu commit.
+2. **Worker**: Workers & Pages → Create → Import a repository → pilih repo ini. *Root directory* = `license-server`, *Build command* kosong, *Deploy command* = `npx wrangler deploy`.
+3. **Token admin**: di Worker → Settings → Variables and Secrets → tambah secret `ADMIN_TOKEN` berisi kata sandi panjang buatan sendiri (jangan dikirim ke siapa pun).
+4. Buka alamat worker (halaman admin), masuk dengan token, ketuk **Tampilkan** pada Kunci publik. Kunci tanda tangan dibuat otomatis oleh server dan disimpan di D1, tidak pernah keluar dari Cloudflare.
+5. Isi `LICENSE_API` (alamat worker) dan `LICENSE_PUBLIC_KEY` (kunci publik) di `src/config.ts`, lalu push. Selama keduanya kosong, lisensi tidak diberlakukan.
+
+Alternatif lewat terminal: `npx wrangler d1 create`, `d1 execute --file=schema.sql`, `secret put ADMIN_TOKEN`, `deploy`. Kunci privat juga boleh dipasang manual lewat secret `LICENSE_PRIVATE_JWK` (buat dengan `node scripts/gen-keys.mjs`).
 
 ## API admin
+Ada juga halaman admin siap pakai di alamat utama worker (`/`) untuk membuat, mencabut, dan memperpanjang kode dari HP. API-nya:
+
 Semua memakai header `Authorization: Bearer <ADMIN_TOKEN>`.
 
 | Metode & alamat | Fungsi |

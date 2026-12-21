@@ -195,6 +195,32 @@ describe('masa berlaku, pencabutan, perpanjangan', () => {
   })
 })
 
+describe('kunci otomatis dan halaman admin', () => {
+  it('tanpa secret kunci: server membuat kunci sendiri, konsisten, dan tiket terverifikasi dengan kunci publiknya', async () => {
+    const store = new MemoryStore()
+    const e2: Env = { DB: undefined as never, ADMIN_TOKEN: 'rahasia-admin' }
+    const call = async (path: string, body?: unknown, auth = true) => {
+      const res = await handle(new Request(`https://lic.test${path}`, { method: body === undefined ? 'GET' : 'POST', headers: auth ? { Authorization: 'Bearer rahasia-admin' } : {}, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), e2, store, T0)
+      return { status: res.status, body: (await res.json()) as Record<string, any> }
+    }
+    const made = await call('/admin/licenses', { plan: 'lifetime' })
+    const code = made.body.licenses[0].code
+    const a = await call('/v1/activate', { code, deviceId: 'dev-aaaaaaaa', deviceName: 'HP' }, false)
+    const pub = (await call('/admin/public-key')).body.publicKey
+    expect(pub).toContain('"x"')
+    expect(pub).not.toContain('"d"')
+    expect(await verifyTicket(a.body.ticket, pub)).toMatchObject({ code })
+    const b = await call('/v1/refresh', { code, deviceId: 'dev-aaaaaaaa' }, false)
+    expect(await verifyTicket(b.body.ticket, pub)).toMatchObject({ code })
+    expect((await call('/admin/public-key', undefined, false)).status).toBe(401)
+  })
+  it('halaman admin dilayani tanpa token (token diminta di halaman)', async () => {
+    const { call } = setup()
+    const r = await call('/admin', undefined)
+    expect(r.res.headers.get('Content-Type')).toContain('text/html')
+  })
+})
+
 describe('CORS', () => {
   it('hanya origin yang diizinkan', async () => {
     const { call } = setup()

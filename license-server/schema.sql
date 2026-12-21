@@ -14,3 +14,9 @@ CREATE TABLE IF NOT EXISTS licenses (
   last_transfer_at INTEGER,
   note             TEXT
 );
+
+-- Pengaturan internal (kunci tanda tangan dibuat otomatis oleh server pada pemakaian pertama).
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

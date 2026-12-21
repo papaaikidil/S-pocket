@@ -29,4 +29,13 @@ export class D1Store implements Store {
     const r = await this.db.prepare('SELECT * FROM licenses ORDER BY created_at DESC LIMIT ?').bind(limit).all<LicenseRow>()
     return r.results
   }
+
+  async getSetting(key: string) {
+    const r = await this.db.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first<{ value: string }>()
+    return r?.value ?? null
+  }
+
+  async addSetting(key: string, value: string) {
+    await this.db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').bind(key, value).run()
+  }
 }
