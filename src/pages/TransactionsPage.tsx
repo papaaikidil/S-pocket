@@ -44,6 +44,7 @@ export default function TransactionsPage() {
   const [type, setType] = useState<TypeFilter>('all')
   const [range, setRange] = useState<RangeFilter>('month')
   const [category, setCategory] = useState('all')
+  const [wallet, setWallet] = useState('all')
 
   const active = useMemo(() => s.transactions.filter((t) => !t.voidedAt), [s.transactions])
 
@@ -56,13 +57,14 @@ export default function TransactionsPage() {
         if (type !== 'all' && t.type !== type) return false
         if (r && !inRange(t.date, r)) return false
         if (category !== 'all' && t.categoryId !== category) return false
+        if (wallet !== 'all' && t.walletId !== wallet && t.toWalletId !== wallet) return false
         if (!query) return true
         const v = describeTransaction(t, s)
         const hay = `${v.title} ${v.subtitle} ${t.note}`.toLowerCase()
         return hay.includes(query) || (digits.length > 0 && String(t.amount).includes(digits))
       })
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  }, [active, s, q, type, range, category, now])
+  }, [active, s, q, type, range, category, wallet, now])
 
   const flow = sumFlow(filtered)
   const groups = useMemo(() => {
@@ -83,8 +85,12 @@ export default function TransactionsPage() {
       .filter((c) => (type === 'income' ? c.type === 'income' : type === 'expense' ? c.type === 'expense' : type === 'all'))
       .map((c) => ({ value: c.id, label: c.name })),
   ]
-  const filtersActive = q !== '' || type !== 'all' || range !== 'month' || category !== 'all'
-  const reset = () => { setQ(''); setType('all'); setRange('month'); setCategory('all') }
+  const walletOptions = [
+    { value: 'all', label: 'Semua Dompet' },
+    ...s.wallets.map((w) => ({ value: w.id, label: w.archived ? `${w.name} (arsip)` : w.name })),
+  ]
+  const filtersActive = q !== '' || type !== 'all' || range !== 'month' || category !== 'all' || wallet !== 'all'
+  const reset = () => { setQ(''); setType('all'); setRange('month'); setCategory('all'); setWallet('all') }
   const changeType = (t: TypeFilter) => {
     setType(t)
     const cat = s.categories.find((c) => c.id === category)
@@ -121,6 +127,7 @@ export default function TransactionsPage() {
       <div className="mt-3 flex flex-wrap gap-2">
         <SelectPill label="Filter tanggal" value={range} onChange={(v) => setRange(v as RangeFilter)} options={RANGE_OPTIONS} />
         {type !== 'transfer' && <SelectPill label="Filter kategori" value={category} onChange={setCategory} options={categoryOptions} />}
+        {s.wallets.length > 1 && <SelectPill label="Filter dompet" value={wallet} onChange={setWallet} options={walletOptions} />}
         {filtersActive && <button onClick={reset} className="press min-h-9 rounded-full px-3 text-sm font-semibold text-accent">Atur ulang</button>}
       </div>
 
