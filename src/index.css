@@ -25,7 +25,7 @@
   --hero-to: #AA6471;
   --shadow: 0 2px 14px rgba(141, 70, 84, 0.07);
   --overlay: rgba(48, 39, 42, 0.42);
-  --nav-bg: rgba(255, 255, 255, 0.94);
+  --nav-bg: rgb(255, 255, 255);
   --field: #FFF9F3;
   color-scheme: light;
 }
@@ -52,7 +52,7 @@
   --hero-to: #96505E;
   --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
   --overlay: rgba(0, 0, 0, 0.6);
-  --nav-bg: rgba(38, 30, 33, 0.94);
+  --nav-bg: rgb(38, 30, 33);
   --field: #1F1819;
   color-scheme: dark;
 }

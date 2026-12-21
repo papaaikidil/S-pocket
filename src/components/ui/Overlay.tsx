@@ -129,7 +129,7 @@ export function Overlay({ open, onClose, variant = 'sheet', title, children }: O
         aria-label={title}
         tabIndex={-1}
         style={isSheet ? { transform: 'translateY(var(--drag, 0px))', transition: drag.current ? 'none' : 'transform 200ms var(--ease-out)' } : undefined}
-        className={`relative flex w-full flex-col bg-surface shadow-[0_-8px_40px_rgba(48,39,42,0.18)] outline-none ${
+        className={`relative flex w-full flex-col bg-surface shadow-[0_-8px_40px_rgba(48,39,42,0.18)] outline-none will-change-transform ${
           isSheet
             ? 'max-h-[92dvh] max-w-lg rounded-t-[28px] lg:max-h-[88dvh] lg:rounded-[28px]'
             : 'max-w-sm rounded-[24px]'

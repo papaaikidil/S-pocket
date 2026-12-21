@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { formatNumber, parseAmount } from '../../lib/format'
 
@@ -66,6 +66,15 @@ export function TextArea({ className = '', ...rest }: TextareaHTMLAttributes<HTM
 }
 
 export function AmountInput({ value, onChange, id, invalid, autoFocus }: { value: number; onChange: (n: number) => void; id?: string; invalid?: boolean; autoFocus?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null)
+  // Fokus ditunda sampai animasi jendela selesai: keyboard yang muncul saat animasi berjalan
+  // mengubah tinggi layar di tengah gerakan dan membuatnya patah-patah.
+  useEffect(() => {
+    if (!autoFocus) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const t = setTimeout(() => ref.current?.focus({ preventScroll: true }), reduced ? 0 : 320)
+    return () => clearTimeout(t)
+  }, [autoFocus])
   return (
     <div className={`flex min-h-14 items-center gap-2 rounded-2xl border bg-field px-4 transition-colors focus-within:border-primary-soft ${invalid ? 'border-expense' : 'border-line'}`}>
       <span className="text-lg font-semibold text-muted">Rp</span>
@@ -73,7 +82,7 @@ export function AmountInput({ value, onChange, id, invalid, autoFocus }: { value
         id={id}
         inputMode="numeric"
         autoComplete="off"
-        autoFocus={autoFocus}
+        ref={ref}
         placeholder="0"
         aria-invalid={invalid}
         value={value > 0 ? formatNumber(value) : ''}
