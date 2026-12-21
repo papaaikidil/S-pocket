@@ -18,17 +18,17 @@ import { BarChart, Legend } from '../../charts/FlowCharts'
 import { TransactionItem } from '../TransactionItem'
 import { useBudgetAlerts } from '../Notifications'
 import { ICONS } from '../../../lib/icons'
+import { Avatar } from '../../ui/Avatar'
 
 export function HomeHeader() {
   const s = useAppState()
   const now = useNow()
   const { openNotifications } = useUi()
   const alerts = useBudgetAlerts()
-  const initial = s.profile.name.trim().charAt(0).toUpperCase() || 'S'
   return (
     <header className="mb-5 flex items-center gap-3">
-      <Link to="/lainnya/profil" aria-label="Profil" className="press grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-soft to-primary text-lg font-bold text-white">
-        {initial}
+      <Link to="/lainnya/profil" aria-label="Profil" className="press shrink-0 rounded-full">
+        <Avatar profile={s.profile} />
       </Link>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-muted">Assalamu'alaikum,</p>

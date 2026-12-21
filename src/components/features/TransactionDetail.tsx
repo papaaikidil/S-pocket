@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Pencil, Trash2, Undo2 } from 'lucide-react'
 import { useAppState } from '../../hooks/useAppState'
 import { repository } from '../../services/repository'
@@ -33,7 +34,9 @@ export function TransactionDetail({ id, onClose }: { id: string; onClose: () => 
     ['Tanggal', `${formatDateLong(d)}, ${formatTime(d)}`],
     ...(tx.type === 'transfer'
       ? ([['Dari dompet', wallet], ['Ke dompet', toWallet ?? '-']] as Array<[string, string]>)
-      : ([['Kategori', v.title], ['Dompet', wallet]] as Array<[string, string]>)),
+      : tx.debtId
+        ? ([['Terkait', v.title], ['Dompet', wallet]] as Array<[string, string]>)
+        : ([['Kategori', v.title], ['Dompet', wallet]] as Array<[string, string]>)),
     ['Catatan', tx.note || '-'],
   ]
 
@@ -76,10 +79,14 @@ export function TransactionDetail({ id, onClose }: { id: string; onClose: () => 
       {tx.replacesId && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><Undo2 size={14} /> Hasil perubahan dari transaksi sebelumnya (riwayat lama tetap tercatat).</p>
       )}
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <Button variant="soft" icon={<Pencil size={18} />} onClick={() => { onClose(); openEdit(tx.id) }}>Ubah</Button>
-        <Button variant="outline" className="!text-expense" icon={<Trash2 size={18} />} onClick={() => setConfirming(true)}>Hapus</Button>
-      </div>
+      {tx.debtId ? (
+        <Link to={`/lainnya/hutang/${tx.debtId}`} onClick={onClose} className="mt-5 block"><Button variant="soft" full>Kelola di Hutang Piutang</Button></Link>
+      ) : (
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <Button variant="soft" icon={<Pencil size={18} />} onClick={() => { onClose(); openEdit(tx.id) }}>Ubah</Button>
+          <Button variant="outline" className="!text-expense" icon={<Trash2 size={18} />} onClick={() => setConfirming(true)}>Hapus</Button>
+        </div>
+      )}
       <ConfirmDialog
         open={confirming}
         title="Hapus transaksi?"

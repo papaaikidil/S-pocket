@@ -9,6 +9,7 @@ export function createDefaults(): Omit<AppState, 'status'> {
     transactions: [],
     budgets: [],
     goals: [],
+    debts: [],
     profile: { name: 'Pengguna', email: '' },
   }
 }

@@ -46,9 +46,9 @@ export interface SyncDeps {
 const KEY = 'spocket:drive'
 interface Persisted { connected: boolean; dirty: boolean; lastBackupAt: string | null; remoteId: string | null }
 
-const dataKeys = ['wallets', 'categories', 'transactions', 'budgets', 'goals', 'profile'] as const
+const dataKeys = ['wallets', 'categories', 'transactions', 'budgets', 'goals', 'debts', 'profile'] as const
 const sameData = (a: AppState, b: AppState) => dataKeys.every((k) => a[k] === b[k])
-const hasUserData = (s: AppState) => s.transactions.length > 0 || s.budgets.length > 0 || s.goals.length > 0
+const hasUserData = (s: AppState) => s.transactions.length > 0 || s.budgets.length > 0 || s.goals.length > 0 || s.debts.length > 0
 
 /**
  * Backup otomatis ke Google Drive (appDataFolder). Aturan keselamatan data:

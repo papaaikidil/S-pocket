@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ChevronRight, CloudUpload, Moon, Bird, Settings, Tags, Target, Wallet, Info, KeyRound } from 'lucide-react'
+import { ChevronRight, CloudUpload, HandCoins, Moon, Bird, Settings, Tags, Target, Wallet, Info, KeyRound } from 'lucide-react'
 import { useAppState } from '../hooks/useAppState'
 import { usePrefs, type ThemePref } from '../context/PrefsContext'
 import { Card } from '../components/ui/Card'
 import { ListRow } from '../components/ui/ListRow'
+import { Avatar } from '../components/ui/Avatar'
 import { license } from '../services/licenseInstance'
 import { Segmented } from '../components/ui/Controls'
 
@@ -17,7 +18,7 @@ export default function MorePage() {
       <h1 className="mb-4 text-2xl font-bold">Lainnya</h1>
       <div className="space-y-4 lg:max-w-2xl">
         <Link to="/lainnya/profil" className="press-card press flex items-center gap-4 rounded-[20px] border border-line bg-surface p-4 shadow-soft">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-soft to-primary text-2xl font-bold text-white">{profile.name.trim().charAt(0).toUpperCase() || 'S'}</span>
+          <Avatar profile={profile} className="h-16 w-16 text-2xl" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-lg font-bold">{profile.name}</span>
             <span className="block truncate text-sm text-muted">{profile.email || 'Belum ada email'}</span>
@@ -29,6 +30,7 @@ export default function MorePage() {
           <ListRow to="/lainnya/dompet" icon={Wallet} tint="#E58A3F" title="Dompet" subtitle="Kelola dompet dan rekening" />
           <ListRow to="/lainnya/kategori" icon={Tags} tint="#D9A520" title="Kategori" subtitle="Atur kategori pemasukan & pengeluaran" />
           <ListRow to="/lainnya/anggaran" icon={Bird} tint="#E58A3F" title="Anggaran" subtitle="Buat dan kelola anggaran kategori" />
+          <ListRow to="/lainnya/hutang" icon={HandCoins} tint="#5B8DEF" title="Hutang Piutang" subtitle="Catat pinjaman dan cicilan" />
           <ListRow to="/lainnya/target" icon={Target} tint="#4E9F6B" title="Target Tabungan" subtitle="Rencanakan tujuan keuanganmu" />
         </Card>
 

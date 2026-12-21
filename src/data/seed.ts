@@ -130,6 +130,7 @@ export function createSeed(now: Date = new Date()): Omit<AppState, 'status'> {
     transactions: txs,
     budgets,
     goals,
+    debts: [],
     profile: { name: 'Mas Budi', email: 'budi@spocket.id' },
   }
 }

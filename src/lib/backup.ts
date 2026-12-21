@@ -55,11 +55,22 @@ export function parseBackup(json: string): BackupData {
       throw new BackupError('Data kategori tidak valid.')
     catIds.add(c.id)
   }
+  const debtIds = new Set<string>()
+  const rawDebts = Array.isArray(d.debts) ? (d.debts as unknown[]) : []
+  for (const x of rawDebts) {
+    if (!isObj(x) || !isStr(x.id) || !['hutang', 'piutang'].includes(String(x.kind)) || typeof x.party !== 'string' || !isInt(x.amount) || x.amount <= 0 || !isDate(x.date) || typeof x.note !== 'string')
+      throw new BackupError('Data hutang piutang tidak valid.')
+    if ((x.walletId !== undefined && !(isStr(x.walletId) && walletIds.has(x.walletId))) || (x.counterWalletId !== undefined && !(isStr(x.counterWalletId) && walletIds.has(x.counterWalletId))))
+      throw new BackupError('Hutang piutang merujuk dompet yang tidak ada.')
+    debtIds.add(x.id)
+  }
   for (const t of transactions) {
     if (!isObj(t) || !isStr(t.id) || !['income', 'expense', 'transfer'].includes(String(t.type)) || !isInt(t.amount) || t.amount <= 0 || !isDate(t.date) || typeof t.note !== 'string' || !isStr(t.walletId) || !walletIds.has(t.walletId))
       throw new BackupError('Data transaksi tidak valid.')
     if (t.type === 'transfer') {
       if (!isStr(t.toWalletId) || !walletIds.has(t.toWalletId)) throw new BackupError('Transfer merujuk dompet yang tidak ada.')
+    } else if (isStr(t.debtId)) {
+      if (!debtIds.has(t.debtId)) throw new BackupError('Transaksi merujuk hutang piutang yang tidak ada.')
     } else if (!isStr(t.categoryId) || !catIds.has(t.categoryId)) throw new BackupError('Transaksi merujuk kategori yang tidak ada.')
   }
   for (const b of budgets) {
@@ -71,6 +82,7 @@ export function parseBackup(json: string): BackupData {
       throw new BackupError('Data target tabungan tidak valid.')
   }
   const p = d.profile
-  const profile = isObj(p) && isStr(p.name) ? { name: p.name, email: typeof p.email === 'string' ? p.email : '' } : { name: 'Pengguna', email: '' }
-  return { wallets, categories, transactions, budgets, goals, profile } as BackupData
+  const photo = isObj(p) && typeof p.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(p.photo) && p.photo.length <= 300_000 ? p.photo : undefined
+  const profile = isObj(p) && isStr(p.name) ? { name: p.name, email: typeof p.email === 'string' ? p.email : '', ...(photo ? { photo } : {}) } : { name: 'Pengguna', email: '' }
+  return { wallets, categories, transactions, budgets, goals, debts: rawDebts, profile } as BackupData
 }

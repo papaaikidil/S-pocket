@@ -14,6 +14,8 @@ const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
 const BudgetsPage = lazy(() => import('./pages/BudgetsPage'))
 const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })))
 const GoalDetailPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalDetailPage })))
+const DebtsPage = lazy(() => import('./pages/DebtsPage').then((m) => ({ default: m.DebtsPage })))
+const DebtDetailPage = lazy(() => import('./pages/DebtsPage').then((m) => ({ default: m.DebtDetailPage })))
 const BackupPage = lazy(() => import('./pages/BackupPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
@@ -43,6 +45,8 @@ export default function App() {
           <Route path="lainnya/anggaran" element={<BudgetsPage />} />
           <Route path="lainnya/target" element={<GoalsPage />} />
           <Route path="lainnya/target/:id" element={<GoalDetailPage />} />
+          <Route path="lainnya/hutang" element={<DebtsPage />} />
+          <Route path="lainnya/hutang/:id" element={<DebtDetailPage />} />
           <Route path="lainnya/backup" element={<BackupPage />} />
           <Route path="lainnya/pengaturan" element={<SettingsPage />} />
           <Route path="lainnya/lisensi" element={<LicensePage />} />

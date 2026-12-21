@@ -50,7 +50,7 @@ export interface BalanceChange {
   percent: number | null
 }
 
-/** Perubahan total saldo dibanding akhir bulan lalu. Selalu = pemasukan − pengeluaran bulan ini. */
+/** Perubahan total saldo dibanding akhir bulan lalu (termasuk uang pinjaman yang masuk/keluar). */
 export function monthChange(state: Pick<AppState, 'wallets' | 'transactions'>, now: Date): BalanceChange {
   const base = totalBalance(state, startOfMonth(now))
   const amount = totalBalance(state) - base
@@ -70,7 +70,7 @@ export function sumFlow(txs: Transaction[], range?: Range, walletId?: string): F
   let income = 0
   let expense = 0
   for (const t of txs) {
-    if (t.voidedAt || t.type === 'transfer') continue
+    if (t.voidedAt || t.debtId || t.type === 'transfer') continue
     if (walletId && t.walletId !== walletId) continue
     if (range && !inRange(t.date, range)) continue
     if (t.type === 'income') income += t.amount
@@ -112,7 +112,7 @@ export function buildBuckets(txs: Transaction[], period: Period, anchor: Date, w
       break
   }
   for (const t of txs) {
-    if (t.voidedAt || t.type === 'transfer') continue
+    if (t.voidedAt || t.debtId || t.type === 'transfer') continue
     if (walletId && t.walletId !== walletId) continue
     if (!inRange(t.date, range)) continue
     const b = buckets[indexOf(new Date(t.date))]
@@ -151,7 +151,7 @@ export function expenseByCategory(txs: Transaction[], categories: Category[], ra
 export function expenseByWallet(txs: Transaction[], wallets: Wallet[], range: Range): Slice[] {
   const totals = new Map<string, number>()
   for (const t of txs) {
-    if (t.voidedAt || t.type !== 'expense') continue
+    if (t.voidedAt || t.debtId || t.type !== 'expense') continue
     if (!inRange(t.date, range)) continue
     totals.set(t.walletId, (totals.get(t.walletId) ?? 0) + t.amount)
   }

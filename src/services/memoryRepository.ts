@@ -1,9 +1,10 @@
 import type {
-  AppState, Budget, BudgetPeriod, Category, Goal, IconKey, Profile, Transaction, TransactionInput, Wallet, WalletKind,
+  AppState, Budget, BudgetPeriod, Category, Debt, DebtKind, Goal, IconKey, Profile, Transaction, TransactionInput, Wallet, WalletKind,
 } from '../types'
 import { createSeed } from '../data/seed'
 import { createBackup, parseBackup } from '../lib/backup'
-import { firstError, validateTransaction } from '../lib/validation'
+import { firstError, MAX_AMOUNT, MAX_NOTE, validateTransaction } from '../lib/validation'
+import { debtRemaining } from '../lib/debts'
 
 /**
  * SATU-SATUNYA pintu akses data aplikasi.
@@ -19,6 +20,20 @@ import { firstError, validateTransaction } from '../lib/validation'
  *  - Transfer tidak dihitung sebagai pemasukan/pengeluaran.
  *  - Kontribusi target tabungan = transfer yang terhubung ke target (tidak ada pencatatan ganda).
  */
+export interface DebtInput {
+  kind: DebtKind
+  /** Nama orang/pihak. Kosong bila pinjaman antar dompet sendiri. */
+  party: string
+  amount: number
+  date: string
+  dueDate?: string
+  note?: string
+  /** Dompet saya. Antar dompet: dompet peminjam (yang menerima uang). Boleh kosong bila saldo tidak perlu diubah. */
+  walletId?: string
+  /** Antar dompet sendiri: dompet pemberi pinjaman. */
+  counterWalletId?: string
+}
+
 export interface Repository {
   subscribe(listener: () => void): () => void
   getState(): AppState
@@ -45,6 +60,15 @@ export interface Repository {
   updateGoal(id: string, patch: Partial<Pick<Goal, 'name' | 'target' | 'targetDate' | 'icon'>>): void
   deleteGoal(id: string): void
   addContribution(goalId: string, input: { amount: number; walletId: string; toWalletId: string; date: string; note?: string }): Transaction
+
+  addDebt(input: DebtInput): Debt
+  updateDebt(id: string, patch: { party?: string; note?: string; dueDate?: string | null }): void
+  /** Catat cicilan/pelunasan. Antar dompet sendiri: uang pindah dari dompet peminjam ke pemberi. */
+  addDebtPayment(debtId: string, input: { amount: number; walletId?: string; date: string; note?: string }): Transaction
+  voidDebtPayment(debtId: string, txId: string): void
+  /** Batalkan hutang beserta seluruh pergerakan uangnya (saldo kembali seperti sebelum dicatat). */
+  voidDebt(id: string): void
+  restoreDebt(id: string): void
 
   updateProfile(patch: Partial<Profile>): void
   exportData(): string
@@ -152,8 +176,13 @@ export class MemoryRepository implements Repository {
     return tx
   }
 
+  private rejectDebtTx(t: Transaction | undefined) {
+    if (t?.debtId) throw new Error('Transaksi ini bagian dari Hutang Piutang. Kelola lewat halaman Hutang Piutang.')
+  }
+
   updateTransaction(id: string, input: TransactionInput) {
     const old = this.state.transactions.find((t) => t.id === id)
+    this.rejectDebtTx(old)
     if (!old || old.voidedAt) throw new Error('Transaksi tidak ditemukan atau sudah dibatalkan.')
     const tx = this.makeTransaction({ ...input, goalId: input.goalId ?? old.goalId }, id)
     const now = new Date().toISOString()
@@ -165,6 +194,7 @@ export class MemoryRepository implements Repository {
 
   voidTransaction(id: string) {
     const old = this.state.transactions.find((t) => t.id === id)
+    this.rejectDebtTx(old)
     if (!old || old.voidedAt) throw new Error('Transaksi tidak ditemukan atau sudah dibatalkan.')
     const now = new Date().toISOString()
     this.commit({ transactions: this.state.transactions.map((t) => (t.id === id ? { ...t, voidedAt: now } : t)) })
@@ -172,6 +202,7 @@ export class MemoryRepository implements Repository {
 
   restoreTransaction(id: string) {
     const old = this.state.transactions.find((t) => t.id === id)
+    this.rejectDebtTx(old)
     if (!old || !old.voidedAt) throw new Error('Transaksi ini tidak sedang dibatalkan.')
     if (this.state.transactions.some((t) => !t.voidedAt && t.replacesId === id)) {
       throw new Error('Transaksi ini sudah digantikan oleh versi yang lebih baru.')
@@ -304,11 +335,166 @@ export class MemoryRepository implements Repository {
     })
   }
 
+  /* ---------------- Hutang piutang ---------------- */
+
+  private walletExists(id: string | undefined) {
+    return !!id && this.state.wallets.some((w) => w.id === id)
+  }
+
+  private debtTx(debt: Debt, role: 'principal' | 'payment', a: { amount: number; date: string; note: string; walletId: string; toWalletId?: string }): Transaction {
+    const self = !!debt.counterWalletId
+    // Pokok: hutang = uang masuk, piutang = uang keluar. Cicilan kebalikannya. Antar dompet = transfer.
+    const incoming = (debt.kind === 'hutang') === (role === 'principal')
+    return {
+      id: uid('t'),
+      type: self ? 'transfer' : incoming ? 'income' : 'expense',
+      amount: a.amount,
+      date: a.date,
+      note: a.note,
+      walletId: a.walletId,
+      ...(self ? { toWalletId: a.toWalletId } : {}),
+      debtId: debt.id,
+      debtRole: role,
+      createdAt: new Date().toISOString(),
+    }
+  }
+
+  addDebt(input: DebtInput) {
+    if (input.kind !== 'hutang' && input.kind !== 'piutang') throw new Error('Jenis tidak valid.')
+    positiveInt(input.amount, 'Nominal')
+    if (input.amount > MAX_AMOUNT) throw new Error('Nominal terlalu besar.')
+    if (Number.isNaN(new Date(input.date).getTime())) throw new Error('Tanggal tidak valid.')
+    if (input.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) throw new Error('Tanggal jatuh tempo tidak valid.')
+    const note = (input.note ?? '').trim()
+    if (note.length > MAX_NOTE) throw new Error(`Catatan maksimal ${MAX_NOTE} karakter.`)
+
+    const self = !!input.counterWalletId
+    let party = ''
+    if (self) {
+      if (!this.walletExists(input.walletId) || !this.walletExists(input.counterWalletId)) throw new Error('Pilih kedua dompet.')
+      if (input.walletId === input.counterWalletId) throw new Error('Dompet peminjam dan pemberi harus berbeda.')
+    } else {
+      party = cleanName(input.party, 'Nama')
+      if (input.walletId && !this.walletExists(input.walletId)) throw new Error('Dompet tidak ditemukan.')
+    }
+
+    const debt: Debt = {
+      id: uid('d'),
+      kind: self ? 'hutang' : input.kind,
+      party,
+      ...(input.walletId ? { walletId: input.walletId } : {}),
+      ...(self ? { counterWalletId: input.counterWalletId } : {}),
+      amount: input.amount,
+      date: input.date,
+      ...(input.dueDate ? { dueDate: input.dueDate } : {}),
+      note,
+      createdAt: new Date().toISOString(),
+    }
+    const moves: Transaction[] = []
+    if (self) {
+      // Pemberi → peminjam.
+      moves.push(this.debtTx(debt, 'principal', { amount: debt.amount, date: debt.date, note: 'Pinjaman antar dompet', walletId: debt.counterWalletId!, toWalletId: debt.walletId! }))
+    } else if (debt.walletId) {
+      moves.push(this.debtTx(debt, 'principal', { amount: debt.amount, date: debt.date, note: debt.kind === 'hutang' ? `Pinjam dari ${party}` : `Pinjamkan ke ${party}`, walletId: debt.walletId }))
+    }
+    this.commit({ debts: [...this.state.debts, debt], transactions: [...this.state.transactions, ...moves] })
+    return debt
+  }
+
+  private findDebt(id: string) {
+    const d = this.state.debts.find((x) => x.id === id)
+    if (!d || d.voidedAt) throw new Error('Catatan tidak ditemukan atau sudah dibatalkan.')
+    return d
+  }
+
+  updateDebt(id: string, patch: { party?: string; note?: string; dueDate?: string | null }) {
+    const d = this.findDebt(id)
+    const next: Debt = { ...d }
+    if (patch.party !== undefined && !d.counterWalletId) next.party = cleanName(patch.party, 'Nama')
+    if (patch.note !== undefined) {
+      const n = patch.note.trim()
+      if (n.length > MAX_NOTE) throw new Error(`Catatan maksimal ${MAX_NOTE} karakter.`)
+      next.note = n
+    }
+    if (patch.dueDate !== undefined) {
+      if (patch.dueDate === null || patch.dueDate === '') delete next.dueDate
+      else if (!/^\d{4}-\d{2}-\d{2}$/.test(patch.dueDate)) throw new Error('Tanggal jatuh tempo tidak valid.')
+      else next.dueDate = patch.dueDate
+    }
+    this.commit({ debts: this.state.debts.map((x) => (x.id === id ? next : x)) })
+  }
+
+  addDebtPayment(debtId: string, input: { amount: number; walletId?: string; date: string; note?: string }) {
+    const d = this.findDebt(debtId)
+    positiveInt(input.amount, 'Nominal')
+    if (Number.isNaN(new Date(input.date).getTime())) throw new Error('Tanggal tidak valid.')
+    const note = (input.note ?? '').trim()
+    if (note.length > MAX_NOTE) throw new Error(`Catatan maksimal ${MAX_NOTE} karakter.`)
+    const rest = debtRemaining(d, this.state.transactions)
+    if (rest === 0) throw new Error('Catatan ini sudah lunas.')
+    if (input.amount > rest) throw new Error('Nominal melebihi sisa yang harus dibayar.')
+
+    let tx: Transaction
+    if (d.counterWalletId) {
+      // Peminjam → pemberi.
+      tx = this.debtTx(d, 'payment', { amount: input.amount, date: input.date, note: note || 'Bayar pinjaman antar dompet', walletId: d.walletId!, toWalletId: d.counterWalletId })
+    } else {
+      if (!this.walletExists(input.walletId)) throw new Error('Pilih dompet.')
+      tx = this.debtTx(d, 'payment', { amount: input.amount, date: input.date, note: note || (d.kind === 'hutang' ? `Bayar hutang ke ${d.party}` : `Terima pembayaran dari ${d.party}`), walletId: input.walletId! })
+    }
+    this.commit({ transactions: [...this.state.transactions, tx] })
+    return tx
+  }
+
+  voidDebtPayment(debtId: string, txId: string) {
+    this.findDebt(debtId)
+    const t = this.state.transactions.find((x) => x.id === txId)
+    if (!t || t.debtId !== debtId || t.debtRole !== 'payment' || t.voidedAt) throw new Error('Cicilan tidak ditemukan.')
+    const now = new Date().toISOString()
+    this.commit({ transactions: this.state.transactions.map((x) => (x.id === txId ? { ...x, voidedAt: now } : x)) })
+  }
+
+  voidDebt(id: string) {
+    this.findDebt(id)
+    // Cap waktu harus unik: restoreDebt hanya memulihkan transaksi dengan cap yang sama persis.
+    const used = new Set(this.state.transactions.filter((t) => t.debtId === id && t.voidedAt).map((t) => t.voidedAt))
+    let ms = Date.now()
+    while (used.has(new Date(ms).toISOString())) ms++
+    const now = new Date(ms).toISOString()
+    this.commit({
+      debts: this.state.debts.map((x) => (x.id === id ? { ...x, voidedAt: now } : x)),
+      transactions: this.state.transactions.map((t) => (t.debtId === id && !t.voidedAt ? { ...t, voidedAt: now } : t)),
+    })
+  }
+
+  restoreDebt(id: string) {
+    const d = this.state.debts.find((x) => x.id === id)
+    if (!d || !d.voidedAt) throw new Error('Catatan ini tidak sedang dibatalkan.')
+    const stamp = d.voidedAt
+    this.commit({
+      debts: this.state.debts.map((x) => {
+        if (x.id !== id) return x
+        const { voidedAt: _v, ...rest } = x
+        return rest
+      }),
+      transactions: this.state.transactions.map((t) => {
+        if (t.debtId !== id || t.voidedAt !== stamp) return t
+        const { voidedAt: _v, ...rest } = t
+        return rest
+      }),
+    })
+  }
+
   /* ---------------- Profil, backup, reset ---------------- */
 
   updateProfile(patch: Partial<Profile>) {
     const name = patch.name !== undefined ? cleanName(patch.name, 'Nama') : this.state.profile.name
-    this.commit({ profile: { ...this.state.profile, ...patch, name } })
+    const next: Profile = { ...this.state.profile, ...patch, name }
+    if ('photo' in patch) {
+      if (!patch.photo) delete next.photo
+      else if (!/^data:image\/(jpeg|png|webp);base64,/.test(patch.photo) || patch.photo.length > 300_000) throw new Error('Foto tidak valid atau terlalu besar.')
+    }
+    this.commit({ profile: next })
   }
 
   exportData() {

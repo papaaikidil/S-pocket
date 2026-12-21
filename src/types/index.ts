@@ -44,6 +44,9 @@ export interface Transaction {
   voidedAt?: string
   /** Edit = membatalkan transaksi lama lalu membuat yang baru. */
   replacesId?: string
+  /** Transaksi milik Hutang Piutang: ikut mengubah saldo dompet, tetapi bukan pemasukan/pengeluaran biasa. */
+  debtId?: string
+  debtRole?: 'principal' | 'payment'
   createdAt: string
 }
 
@@ -64,9 +67,36 @@ export interface Goal {
   createdAt: string
 }
 
+export type DebtKind = 'hutang' | 'piutang'
+
+/**
+ * Catatan hutang/piutang. Pergerakan uangnya dicatat sebagai transaksi bertanda `debtId`
+ * (pokok + cicilan), jadi saldo dompet selalu konsisten dan tidak dihitung sebagai pemasukan/pengeluaran.
+ *  - hutang  = saya berutang ke orang lain
+ *  - piutang = orang lain berutang ke saya
+ *  - antar dompet sendiri: `counterWalletId` terisi, `walletId` = dompet peminjam, `party` kosong (selalu 'hutang').
+ */
+export interface Debt {
+  id: string
+  kind: DebtKind
+  party: string
+  walletId?: string
+  counterWalletId?: string
+  amount: number
+  /** ISO 8601 */
+  date: string
+  /** yyyy-mm-dd */
+  dueDate?: string
+  note: string
+  createdAt: string
+  voidedAt?: string
+}
+
 export interface Profile {
   name: string
   email: string
+  /** Foto profil: data URL JPEG kecil, tersimpan di perangkat dan ikut backup. */
+  photo?: string
 }
 
 export interface AppState {
@@ -76,6 +106,7 @@ export interface AppState {
   transactions: Transaction[]
   budgets: Budget[]
   goals: Goal[]
+  debts: Debt[]
   profile: Profile
 }
 
