@@ -42,6 +42,13 @@ src/
 docs/design/    acuan desain UI
 ```
 
+## Hosting (GitHub Pages)
+- `.github/workflows/deploy.yml` membangun dan menerbitkan ke GitHub Pages setiap push ke `main` (tes dijalankan dulu; jika gagal, tidak diterbitkan).
+- Di repo: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+- Alamat: `https://<akun>.github.io/S-pocket/`. Pengaturan `VITE_BASE` otomatis; untuk hosting di root domain tidak perlu diisi.
+- Daftarkan `https://<akun>.github.io` (tanpa path) di Authorized JavaScript origins Google Cloud.
+- Catatan: berkas `_headers`/`_redirects` hanya dipakai Netlify/Cloudflare; GitHub Pages memakai `404.html` untuk alamat dalam.
+
 ## Menjalankan
 ```bash
 npm install

@@ -23,7 +23,7 @@ createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <PrefsProvider>
       <ToastProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <UiProvider>
             <App />
           </UiProvider>

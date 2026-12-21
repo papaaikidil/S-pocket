@@ -17,7 +17,7 @@ const RIGHT: Item[] = [
 function Logo() {
   return (
     <div className="flex items-center gap-2.5">
-      <img src="/icon.svg" alt="" className="h-9 w-9 rounded-xl" />
+      <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-9 w-9 rounded-xl" />
       <span className="text-xl font-extrabold tracking-tight text-accent">S-pocket</span>
     </div>
   )
