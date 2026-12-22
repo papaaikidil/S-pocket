@@ -46,7 +46,8 @@ export interface Repository {
   addWallet(input: { name: string; kind: WalletKind; openingBalance: number; excludeFromTotal?: boolean }): Wallet
   updateWallet(id: string, patch: Partial<Pick<Wallet, 'name' | 'kind' | 'openingBalance' | 'excludeFromTotal'>>): void
   setWalletArchived(id: string, archived: boolean): void
-  deleteWallet(id: string): void
+  /** Hapus dompet. Jika sudah punya riwayat, wajib `withHistory`: seluruh transaksinya (dan hutang piutang terkait) ikut dihapus permanen. */
+  deleteWallet(id: string, opts?: { withHistory?: boolean }): void
 
   addCategory(input: Pick<Category, 'name' | 'type' | 'color' | 'icon'>): Category
   updateCategory(id: string, patch: Partial<Pick<Category, 'name' | 'color' | 'icon'>>): void
@@ -246,10 +247,19 @@ export class MemoryRepository implements Repository {
     this.commit({ wallets: this.state.wallets.map((w) => (w.id === id ? { ...w, archived } : w)) })
   }
 
-  deleteWallet(id: string) {
-    if (this.state.transactions.some((t) => t.walletId === id || t.toWalletId === id))
+  deleteWallet(id: string, opts?: { withHistory?: boolean }) {
+    if (!this.state.wallets.some((w) => w.id === id)) throw new Error('Dompet tidak ditemukan.')
+    const touches = (t: Transaction) => t.walletId === id || t.toWalletId === id
+    if (this.state.transactions.some(touches) && !opts?.withHistory)
       throw new Error('Dompet ini sudah punya riwayat transaksi. Arsipkan saja agar riwayatnya tetap utuh.')
-    this.commit({ wallets: this.state.wallets.filter((w) => w.id !== id) })
+    // Hutang piutang yang melibatkan dompet ini dihapus utuh (beserta semua pergerakan uangnya), agar saldo dompet lain tidak janggal.
+    const debtIds = new Set(this.state.debts.filter((d) => d.walletId === id || d.counterWalletId === id).map((d) => d.id))
+    for (const t of this.state.transactions) if (touches(t) && t.debtId) debtIds.add(t.debtId)
+    this.commit({
+      wallets: this.state.wallets.filter((w) => w.id !== id),
+      transactions: this.state.transactions.filter((t) => !touches(t) && !(t.debtId && debtIds.has(t.debtId))),
+      debts: this.state.debts.filter((d) => !debtIds.has(d.id)),
+    })
   }
 
   /* ---------------- Kategori ---------------- */

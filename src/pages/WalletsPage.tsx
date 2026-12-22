@@ -112,7 +112,7 @@ export function WalletDetailPage() {
   const hasHistory = s.transactions.some((t) => t.walletId === w.id || t.toWalletId === w.id)
 
   const remove = () => {
-    try { repository.deleteWallet(w.id); setConfirmDelete(false); toast('Dompet dihapus.'); navigate('/lainnya/dompet', { replace: true }) }
+    try { repository.deleteWallet(w.id, { withHistory: hasHistory }); setConfirmDelete(false); toast('Dompet dihapus.'); navigate('/lainnya/dompet', { replace: true }) }
     catch (e) { setConfirmDelete(false); toast(e instanceof Error ? e.message : 'Gagal menghapus.', { kind: 'error' }) }
   }
   return (
@@ -133,11 +133,11 @@ export function WalletDetailPage() {
         <Button variant="outline" icon={w.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />} onClick={() => { repository.setWalletArchived(w.id, !w.archived); toast(w.archived ? 'Dompet diaktifkan kembali.' : 'Dompet diarsipkan.') }}>
           {w.archived ? 'Aktifkan Kembali' : 'Arsipkan Dompet'}
         </Button>
-        {!hasHistory && <Button variant="outline" className="!text-expense" icon={<Trash2 size={18} />} onClick={() => setConfirmDelete(true)}>Hapus Dompet</Button>}
+        <Button variant="outline" className="!text-expense" icon={<Trash2 size={18} />} onClick={() => setConfirmDelete(true)}>Hapus Dompet</Button>
       </div>
-      {hasHistory && <p className="mt-2 text-xs text-muted">Dompet yang sudah punya riwayat tidak bisa dihapus agar saldo tetap bisa ditelusuri. Arsipkan saja.</p>}
+      {hasHistory && <p className="mt-2 text-xs text-muted">Menghapus dompet yang punya riwayat ikut menghapus transaksinya. Jika hanya ingin menyembunyikan, pakai Arsipkan.</p>}
       <Overlay open={editing} onClose={() => setEditing(false)} title="Ubah Dompet">{editing && <WalletForm id={w.id} onDone={() => setEditing(false)} />}</Overlay>
-      <ConfirmDialog open={confirmDelete} title="Hapus dompet?" text="Dompet ini belum punya transaksi dan akan dihapus." confirmLabel="Hapus" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
+      <ConfirmDialog open={confirmDelete} title="Hapus dompet?" text={hasHistory ? `Dompet ${w.name} beserta ${txs.length} transaksinya dihapus permanen, termasuk transfer dan hutang piutang yang melibatkannya. Laporan dan saldo dompet lain bisa berubah. Tidak bisa dikembalikan kecuali ada backup.` : 'Dompet ini belum punya transaksi dan akan dihapus.'} confirmLabel="Hapus" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
     </div>
   )
 }
