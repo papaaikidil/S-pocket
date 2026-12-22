@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Check, Database, Eye, FlaskConical, Moon, Palette, Trash2 } from 'lucide-react'
+import { Check, Database, Eye, FlaskConical, Moon, Palette, RotateCcw, Trash2 } from 'lucide-react'
 import { ACCENTS, isHex } from '../lib/palette'
 import { repository } from '../services/repository'
+import { driveSync } from '../services/sync'
 import { usePrefs, type ThemePref } from '../context/PrefsContext'
 import { useToast } from '../context/ToastContext'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -14,7 +15,17 @@ import { APP_VERSION } from './MorePage'
 export default function SettingsPage() {
   const { theme, setTheme, hideBalance, setHideBalance, accent, setAccent } = usePrefs()
   const toast = useToast()
-  const [confirm, setConfirm] = useState<null | 'demo' | 'reset'>(null)
+  const [confirm, setConfirm] = useState<null | 'demo' | 'reset' | 'app'>(null)
+  const [resetting, setResetting] = useState(false)
+  /** Reset penuh: putuskan Drive (agar data kosong tidak menimpa backup), hapus data & pengaturan, lalu muat ulang. Lisensi dipertahankan. */
+  const resetApp = async () => {
+    setResetting(true)
+    try { await driveSync.disconnect() } catch { /* abaikan, tetap lanjut */ }
+    repository.reset()
+    try { localStorage.removeItem('spocket:prefs') } catch { /* abaikan */ }
+    await new Promise((r) => setTimeout(r, 600))
+    window.location.replace('/')
+  }
   return (
     <div>
       <PageHeader title="Pengaturan" back="/lainnya" />
@@ -71,6 +82,11 @@ export default function SettingsPage() {
             <Button variant="outline" icon={<FlaskConical size={18} />} onClick={() => setConfirm('demo')}>Muat Data Contoh</Button>
             <Button variant="outline" icon={<Trash2 size={18} />} onClick={() => setConfirm('reset')}>Hapus Semua Data</Button>
           </div>
+          <div className="mt-4 border-t border-line pt-4">
+            <div className="flex items-center gap-2 font-bold"><RotateCcw size={18} /> Reset Aplikasi</div>
+            <p className="mb-3 mt-1 text-sm text-muted">Kembalikan aplikasi seperti baru: data, tema, dan koneksi Google Drive dihapus dari perangkat ini. File backup di Drive tidak ikut terhapus, dan lisensimu tetap aktif.</p>
+            <Button variant="outline" className="!text-expense" icon={<RotateCcw size={18} />} onClick={() => setConfirm('app')}>Reset Aplikasi</Button>
+          </div>
         </Card>
         <p className="text-center text-xs text-muted">S-pocket v{APP_VERSION}</p>
       </div>
@@ -78,6 +94,8 @@ export default function SettingsPage() {
         onConfirm={() => { repository.loadDemo(); setConfirm(null); toast('Data contoh dimuat.') }} onCancel={() => setConfirm(null)} />
       <ConfirmDialog open={confirm === 'reset'} icon={Trash2} tone="danger" title="Hapus semua data?" text="Semua transaksi, anggaran, dan target akan dihapus permanen dari perangkat ini dan tidak bisa dikembalikan, kecuali kamu punya file backup." confirmLabel="Hapus Semua"
         onConfirm={() => { repository.reset(); setConfirm(null); toast('Semua data dihapus.') }} onCancel={() => setConfirm(null)} />
+      <ConfirmDialog open={confirm === 'app'} icon={RotateCcw} tone="danger" title="Reset aplikasi?" text="Semua data, pengaturan tampilan, dan koneksi Google Drive di perangkat ini akan dihapus, lalu aplikasi dimuat ulang. Backup di Drive tetap aman dan bisa dipulihkan lagi. Unduh backup dulu jika perlu." confirmLabel={resetting ? 'Mereset…' : 'Reset'}
+        onConfirm={() => { if (!resetting) void resetApp() }} onCancel={() => { if (!resetting) setConfirm(null) }} />
     </div>
   )
 }

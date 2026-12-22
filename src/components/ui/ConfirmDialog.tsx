@@ -25,8 +25,8 @@ export function ConfirmDialog({ open, title, text, confirmLabel, onConfirm, onCa
         <h3 className="text-xl font-bold">{title}</h3>
         <p className="mt-2 text-sm text-muted">{text}</p>
         <div className="mt-6 grid w-full grid-cols-2 gap-3">
-          <Button variant="outline" onClick={onCancel}>Batal</Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm}>{confirmLabel}</Button>
+          <Button type="button" variant="outline" onClick={onCancel}>Batal</Button>
+          <Button type="button" variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm}>{confirmLabel}</Button>
         </div>
       </div>
     </Overlay>
