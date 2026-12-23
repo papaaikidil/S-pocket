@@ -26,3 +26,21 @@ describe('hapus dompet beserta riwayat', () => {
     expect(n.transactions.some((t) => t.debtId === d.id)).toBe(false)
   })
 })
+
+describe('hapus kategori', () => {
+  it('kategori terpakai: wajib pindah ke kategori sejenis, anggaran ikut hilang', () => {
+    const s = repo.getState()
+    const cat = s.categories.find((c) => c.type === 'expense' && s.transactions.some((t) => t.categoryId === c.id))!
+    const dest = s.categories.find((c) => c.type === 'expense' && c.id !== cat.id)!
+    const income = s.categories.find((c) => c.type === 'income')!
+    const n = s.transactions.filter((t) => t.categoryId === cat.id).length
+    expect(() => repo.deleteCategory(cat.id)).toThrow()
+    expect(() => repo.deleteCategory(cat.id, { moveTo: income.id })).toThrow()
+    repo.deleteCategory(cat.id, { moveTo: dest.id })
+    const a = repo.getState()
+    expect(a.categories.some((c) => c.id === cat.id)).toBe(false)
+    expect(a.budgets.some((b) => b.categoryId === cat.id)).toBe(false)
+    expect(a.transactions.filter((t) => t.categoryId === cat.id).length).toBe(0)
+    expect(a.transactions.filter((t) => t.categoryId === dest.id).length).toBeGreaterThanOrEqual(n)
+  })
+})

@@ -52,7 +52,8 @@ export interface Repository {
   addCategory(input: Pick<Category, 'name' | 'type' | 'color' | 'icon'>): Category
   updateCategory(id: string, patch: Partial<Pick<Category, 'name' | 'color' | 'icon'>>): void
   setCategoryArchived(id: string, archived: boolean): void
-  deleteCategory(id: string): void
+  /** Kategori yang dipakai transaksi hanya bisa dihapus dengan `moveTo` (kategori sejenis tujuan pemindahan transaksi); anggarannya ikut dihapus. */
+  deleteCategory(id: string, opts?: { moveTo?: string }): void
 
   upsertBudget(input: { id?: string; categoryId: string; limit: number; period: BudgetPeriod }): Budget
   deleteBudget(id: string): void
@@ -289,10 +290,21 @@ export class MemoryRepository implements Repository {
     this.commit({ categories: this.state.categories.map((c) => (c.id === id ? { ...c, archived } : c)) })
   }
 
-  deleteCategory(id: string) {
-    if (this.state.transactions.some((t) => t.categoryId === id) || this.state.budgets.some((b) => b.categoryId === id))
-      throw new Error('Kategori ini dipakai transaksi atau anggaran. Arsipkan saja agar riwayatnya tetap utuh.')
-    this.commit({ categories: this.state.categories.filter((c) => c.id !== id) })
+  deleteCategory(id: string, opts?: { moveTo?: string }) {
+    const cat = this.state.categories.find((c) => c.id === id)
+    if (!cat) throw new Error('Kategori tidak ditemukan.')
+    const hasTx = this.state.transactions.some((t) => t.categoryId === id)
+    let moveTo: string | undefined
+    if (hasTx) {
+      const dest = this.state.categories.find((c) => c.id === opts?.moveTo)
+      if (!dest || dest.id === id || dest.type !== cat.type) throw new Error('Pilih kategori tujuan (sejenis) untuk memindahkan transaksinya.')
+      moveTo = dest.id
+    }
+    this.commit({
+      categories: this.state.categories.filter((c) => c.id !== id),
+      budgets: this.state.budgets.filter((b) => b.categoryId !== id),
+      transactions: moveTo ? this.state.transactions.map((t) => (t.categoryId === id ? { ...t, categoryId: moveTo } : t)) : this.state.transactions,
+    })
   }
 
   /* ---------------- Anggaran ---------------- */

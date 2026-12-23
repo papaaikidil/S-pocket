@@ -24,6 +24,10 @@ function CategoryForm({ id, type, onDone }: { id?: string; type: CategoryType; o
   const [color, setColor] = useState(c?.color ?? CATEGORY_COLORS[0]!)
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [moveTo, setMoveTo] = useState('')
+  const txCount = c ? s.transactions.filter((t) => t.categoryId === c.id).length : 0
+  const budgetCount = c ? s.budgets.filter((b) => b.categoryId === c.id).length : 0
+  const targets = c ? s.categories.filter((x) => x.type === c.type && x.id !== c.id && !x.archived) : []
   const used = c ? s.transactions.filter((t) => t.categoryId === c.id).length + s.budgets.filter((b) => b.categoryId === c.id).length : 0
 
   const submit = (e: React.FormEvent) => {
@@ -39,7 +43,7 @@ function CategoryForm({ id, type, onDone }: { id?: string; type: CategoryType; o
     }
   }
   const remove = () => {
-    try { repository.deleteCategory(c!.id); toast('Kategori dihapus.'); onDone() }
+    try { repository.deleteCategory(c!.id, txCount > 0 ? { moveTo } : undefined); toast('Kategori dihapus.'); onDone() }
     catch (e) { setConfirmDelete(false); toast(e instanceof Error ? e.message : 'Gagal menghapus.', { kind: 'error' }) }
   }
 
@@ -71,19 +75,26 @@ function CategoryForm({ id, type, onDone }: { id?: string; type: CategoryType; o
       <Button type="submit" full>{c ? 'Simpan Perubahan' : 'Tambah Kategori'}</Button>
       {c && (
         <div className="grid gap-3 border-t border-line pt-4">
-          {used > 0 ? (
+          {used > 0 && (
             <>
               <Button type="button" variant="outline" icon={c.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />} onClick={() => { repository.setCategoryArchived(c.id, !c.archived); toast(c.archived ? 'Kategori diaktifkan kembali.' : 'Kategori diarsipkan.'); onDone() }}>
                 {c.archived ? 'Aktifkan Kembali' : 'Arsipkan Kategori'}
               </Button>
-              <p className="text-xs text-muted">Kategori ini dipakai {used} transaksi/anggaran, jadi tidak bisa dihapus. Arsipkan agar tidak muncul lagi di pilihan, tanpa mengubah riwayat.</p>
+              <p className="text-xs text-muted">Dipakai {txCount} transaksi{budgetCount ? ` dan ${budgetCount} anggaran` : ''}. Arsipkan untuk menyembunyikan tanpa mengubah riwayat, atau hapus dengan memindahkan transaksinya ke kategori lain.</p>
             </>
-          ) : (
-            <Button type="button" variant="outline" className="!text-expense" icon={<Trash2 size={18} />} onClick={() => setConfirmDelete(true)}>Hapus Kategori</Button>
           )}
+          {txCount > 0 && (
+            <Field label="Pindahkan transaksi ke" htmlFor="c-move">
+              <select id="c-move" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} className="min-h-12 w-full rounded-2xl border border-line bg-surface px-4">
+                <option value="">Pilih kategori…</option>
+                {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </Field>
+          )}
+          <Button type="button" variant="outline" className="!text-expense" icon={<Trash2 size={18} />} disabled={txCount > 0 && !moveTo} onClick={() => setConfirmDelete(true)}>Hapus Kategori</Button>
         </div>
       )}
-      <ConfirmDialog open={confirmDelete} title="Hapus kategori?" text="Kategori ini belum dipakai dan akan dihapus." confirmLabel="Hapus" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
+      <ConfirmDialog open={confirmDelete} title="Hapus kategori?" text={txCount > 0 ? `Kategori ini dihapus dan ${txCount} transaksinya dipindahkan ke "${targets.find((x) => x.id === moveTo)?.name ?? ''}"${budgetCount ? `. ${budgetCount} anggaran kategori ini ikut dihapus` : ''}.` : budgetCount ? `Kategori dan ${budgetCount} anggarannya akan dihapus.` : 'Kategori ini belum dipakai dan akan dihapus.'} confirmLabel="Hapus" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
     </form>
   )
 }
