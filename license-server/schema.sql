@@ -12,8 +12,11 @@ CREATE TABLE IF NOT EXISTS licenses (
   device_name      TEXT,
   last_seen        INTEGER,
   last_transfer_at INTEGER,
-  note             TEXT
+  note             TEXT,
+  email            TEXT                        -- email Google pemilik (huruf kecil)
 );
+CREATE INDEX IF NOT EXISTS idx_licenses_email ON licenses (email);
+-- Database lama: jalankan sekali  ALTER TABLE licenses ADD COLUMN email TEXT;
 
 -- Pengaturan internal (kunci tanda tangan dibuat otomatis oleh server pada pemakaian pertama).
 CREATE TABLE IF NOT EXISTS settings (

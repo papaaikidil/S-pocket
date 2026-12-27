@@ -24,10 +24,13 @@ export interface LicenseState {
   /** Kode sedang dipakai di perangkat lain; tawarkan pemindahan. */
   offerTransfer?: { code: string; takenBy: string | null }
   takenBy?: string | null
+  /** Email Google pemilik lisensi (bila masuk lewat Google). */
+  email?: string | null
 }
 
 interface Stored {
   code: string
+  email?: string | null
   ticket: string
   seen: number
   blocked?: { reason: LockReason; expiresAt?: number | null; takenBy?: string | null }
@@ -61,7 +64,7 @@ export function describeDevice(ua: string): string {
 const LOCK_TEXT: Record<LockReason, string> = {
   expired: 'Masa lisensi habis. Perpanjang untuk menambah atau mengubah data.',
   revoked: 'Lisensi ini dinonaktifkan. Hubungi penjual.',
-  'device-taken': 'Lisensi sedang dipakai di perangkat lain.',
+  'device-taken': 'Akun ini sedang dipakai di perangkat lain. Masuk lagi dengan Google untuk memindahkannya ke sini.',
   offline: 'Lisensi perlu diperbarui lewat internet.',
   clock: 'Jam perangkat tidak sesuai. Hubungkan ke internet agar lisensi diperiksa ulang.',
 }
@@ -139,7 +142,7 @@ export class LicenseManager {
       return this.replace({ status: 'unlicensed', ...keep })
     }
     const now = this.now()
-    const base = { plan: p.plan, expiresAt: p.exp, until: p.until, ...keep }
+    const base = { plan: p.plan, expiresAt: p.exp, until: p.until, email: rec.email ?? null, ...keep }
     if (rec.blocked) return this.replace({ status: 'locked', reason: rec.blocked.reason, ...base, expiresAt: rec.blocked.expiresAt ?? p.exp, takenBy: rec.blocked.takenBy ?? null })
     if (now < rec.seen - CLOCK_SLACK_MS) return this.replace({ status: 'locked', reason: 'clock', ...base })
     if (p.exp !== null && now >= p.exp) return this.replace({ status: 'locked', reason: 'expired', ...base })
@@ -190,7 +193,7 @@ export class LicenseManager {
     this.set({ busy: true, ...(silent ? {} : { error: undefined }) })
     try {
       const r = await this.call('/v1/refresh', { code: rec.code, deviceId: this.deviceId() })
-      this.save({ code: rec.code, ticket: String(r.ticket), seen: Math.max(rec.seen, this.now()) })
+      this.save({ code: rec.code, email: rec.email ?? null, ticket: String(r.ticket), seen: Math.max(rec.seen, this.now()) })
       this.set({ busy: false, error: undefined, offerTransfer: undefined })
       await this.evaluate()
     } catch (e) {
@@ -234,6 +237,28 @@ export class LicenseManager {
         error: err.code === 'device_taken' ? `Kode ini sedang dipakai di ${(err.body.deviceName as string | null) ?? 'perangkat lain'}.` : err.message,
         ...(err.code === 'device_taken' ? { offerTransfer: { code, takenBy: (err.body.deviceName as string | null) ?? null } } : {}),
       })
+      return false
+    }
+  }
+
+  /**
+   * Masuk dengan Google. `accessToken` berasal dari login Google (scope openid email); server memverifikasi emailnya.
+   * `code` opsional: dipasangkan ke email ini bila akun belum punya lisensi.
+   */
+  async login(accessToken: string, code?: string): Promise<boolean> {
+    if (!this.enforced) return true
+    const norm = code ? normalizeCode(code) : ''
+    if (code && code.trim() && !norm) { this.set({ error: 'Kode tidak valid. Contoh: SPK-ABCD-EFGH-JKLM' }); return false }
+    this.set({ busy: true, error: undefined, offerTransfer: undefined })
+    try {
+      const name = (this.d.deviceName ?? (() => describeDevice(typeof navigator === 'undefined' ? '' : navigator.userAgent)))()
+      const r = await this.call('/v1/login', { accessToken, deviceId: this.deviceId(), deviceName: name, ...(norm ? { code: norm } : {}) })
+      this.save({ code: String(r.code), email: typeof r.email === 'string' ? r.email : null, ticket: String(r.ticket), seen: this.now() })
+      this.set({ busy: false })
+      await this.evaluate()
+      return true
+    } catch (e) {
+      this.set({ busy: false, error: (e as ApiError).message })
       return false
     }
   }

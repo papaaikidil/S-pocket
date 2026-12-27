@@ -7,6 +7,8 @@ const DAY = 86_400_000
 export const TICKET_DAYS = 7
 /** Jeda minimal antar pemindahan perangkat. */
 export const TRANSFER_COOLDOWN_MS = DAY
+/** Jeda minimal antar pemindahan perangkat lewat login Google. */
+export const LOGIN_COOLDOWN_MS = 60 * 60_000
 
 type Json = Record<string, unknown>
 
@@ -63,7 +65,7 @@ async function signingKeys(env: Env, store: Store): Promise<{ privateJwk: string
 async function issue(row: LicenseRow, deviceId: string, env: Env, store: Store, now: number): Promise<Json> {
   const until = Math.min(now + TICKET_DAYS * DAY, row.expires_at ?? Infinity)
   const payload: TicketPayload = { v: 1, code: row.code, deviceId, plan: row.plan, exp: row.expires_at, iat: now, until }
-  return { ticket: await signTicket(payload, (await signingKeys(env, store)).privateJwk), plan: row.plan, expiresAt: row.expires_at, until }
+  return { ticket: await signTicket(payload, (await signingKeys(env, store)).privateJwk), plan: row.plan, expiresAt: row.expires_at, until, code: row.code, email: row.email }
 }
 
 type Kind = 'activate' | 'refresh' | 'transfer'
@@ -99,6 +101,58 @@ async function claim(kind: Kind, body: Json, env: Env, store: Store, now: number
   return issue({ ...row, ...patch }, deviceId, env, store, now)
 }
 
+/** Alamat email terverifikasi milik pemegang token akses Google (scope openid email). */
+async function googleEmail(token: string, fetchFn: FetchFn): Promise<string> {
+  let res: Response
+  try {
+    res = await fetchFn('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${token}` } })
+  } catch {
+    throw new HttpError(502, 'upstream', 'Tidak bisa menghubungi Google. Coba lagi.')
+  }
+  const d = (await res.json().catch(() => ({}))) as { email?: string; email_verified?: boolean | string }
+  if (!res.ok || !d.email || (d.email_verified !== true && d.email_verified !== 'true')) throw new HttpError(401, 'bad_login', 'Login Google tidak valid. Coba masuk lagi.')
+  return d.email.trim().toLowerCase()
+}
+
+/** Login dengan Google: lisensi dicari lewat email. Kode (opsional) dipasangkan ke email ini bila belum dipakai orang lain. */
+async function login(body: Json, store: Store, env: Env, now: number, fetchFn: FetchFn): Promise<Json> {
+  const email = await googleEmail(str(body.accessToken, 10, 4096, 'Token'), fetchFn)
+  const deviceId = str(body.deviceId, 8, 64, 'ID perangkat')
+  const deviceName = str(body.deviceName ?? 'Perangkat', 1, 60, 'Nama perangkat')
+  const code = normalizeCode(typeof body.code === 'string' ? body.code : '')
+
+  let row = await store.getByEmail(email)
+  if (code) {
+    const byCode = await store.get(code)
+    if (!byCode) throw new HttpError(404, 'invalid_code', 'Kode lisensi tidak ditemukan.')
+    if (byCode.email && byCode.email !== email) throw new HttpError(409, 'code_used', 'Kode ini sudah dipakai oleh akun Google lain.')
+    if (!byCode.email) {
+      await store.update(code, { email })
+      byCode.email = email
+    }
+    // Kode yang baru dimasukkan menggantikan lisensi lama milik email ini (mis. perpanjang).
+    row = byCode
+  }
+  if (!row) throw new HttpError(404, 'no_license', `Akun ${email} belum punya lisensi. Hubungi penjual, atau masukkan kode lisensi.`, { email })
+  if (row.status === 'revoked') throw new HttpError(403, 'revoked', 'Lisensi ini dinonaktifkan. Hubungi penjual.')
+  if (row.expires_at !== null && row.expires_at <= now) throw new HttpError(403, 'expired', 'Masa lisensi sudah habis.', { expiresAt: row.expires_at })
+
+  const patch: Partial<Omit<LicenseRow, 'code'>> = { last_seen: now }
+  if (row.device_id !== deviceId) {
+    if (row.device_id && row.last_transfer_at && now - row.last_transfer_at < LOGIN_COOLDOWN_MS)
+      throw new HttpError(429, 'cooldown', 'Lisensi baru saja dipindahkan ke perangkat lain. Coba lagi dalam 1 jam, atau hubungi penjual.', { retryAt: row.last_transfer_at + LOGIN_COOLDOWN_MS })
+    patch.device_id = deviceId
+    patch.device_name = deviceName
+    if (row.device_id) patch.last_transfer_at = now
+  }
+  if (row.activated_at === null) {
+    patch.activated_at = now
+    patch.expires_at = row.duration_days === null ? null : now + row.duration_days * DAY
+  }
+  await store.update(row.code, patch)
+  return issue({ ...row, ...patch }, deviceId, env, store, now)
+}
+
 async function release(body: Json, store: Store): Promise<Json> {
   const code = normalizeCode(typeof body.code === 'string' ? body.code : '')
   const deviceId = str(body.deviceId, 8, 64, 'ID perangkat')
@@ -120,11 +174,13 @@ async function admin(req: Request, url: URL, env: Env, store: Store, now: number
       const b = await readBody(req)
       const plan = b.plan as Plan
       if (!(plan in PLAN_DAYS)) throw new HttpError(400, 'bad_request', 'Paket harus monthly, yearly, atau lifetime.')
-      const count = Math.min(Math.max(Number(b.count ?? 1) || 1, 1), 50)
       const note = typeof b.note === 'string' ? b.note.slice(0, 120) : null
+      const email = typeof b.email === 'string' && b.email.trim() ? b.email.trim().toLowerCase().slice(0, 120) : null
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'bad_request', 'Email tidak valid.')
+      const count = email ? 1 : Math.min(Math.max(Number(b.count ?? 1) || 1, 1), 50)
       const rows: LicenseRow[] = Array.from({ length: count }, () => ({
         code: generateCode(), plan, status: 'active', duration_days: PLAN_DAYS[plan], created_at: now,
-        activated_at: null, expires_at: null, device_id: null, device_name: null, last_seen: null, last_transfer_at: null, note,
+        activated_at: null, expires_at: null, device_id: null, device_name: null, last_seen: null, last_transfer_at: null, note, email,
       }))
       await store.insert(rows)
       return { licenses: rows }
@@ -219,6 +275,7 @@ export async function handle(req: Request, env: Env, store: Store, now = Date.no
       case '/v1/activate': return json(await claim('activate', body, env, store, now), 200, cors)
       case '/v1/refresh': return json(await claim('refresh', body, env, store, now), 200, cors)
       case '/v1/transfer': return json(await claim('transfer', body, env, store, now), 200, cors)
+      case '/v1/login': return json(await login(body, store, env, now, fetchFn), 200, cors)
       case '/v1/release': return json(await release(body, store), 200, cors)
       default: throw new HttpError(404, 'not_found', 'Tidak ditemukan.')
     }

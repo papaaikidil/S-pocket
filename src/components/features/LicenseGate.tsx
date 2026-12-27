@@ -1,52 +1,46 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, Lock, ShieldCheck } from 'lucide-react'
+import { Lock, LogIn, ShieldCheck } from 'lucide-react'
 import { useLicense } from '../../hooks/useLicense'
 import { license } from '../../services/licenseInstance'
 import { lockText } from '../../services/license'
+import { preloadGoogleAuth, requestIdentityToken } from '../../services/googleAuth'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Field, TextInput } from '../ui/Controls'
 
-/** Formulir memasukkan kode; dipakai di layar aktivasi dan di halaman Lisensi. */
-export function CodeForm({ submitLabel = 'Aktifkan' }: { submitLabel?: string }) {
+/** Masuk dengan Google (lisensi terikat ke email). Kode opsional untuk akun yang belum punya lisensi. */
+export function GoogleLoginForm({ submitLabel = 'Masuk dengan Google' }: { submitLabel?: string }) {
   const s = useLicense()
   const [code, setCode] = useState('')
+  const [showCode, setShowCode] = useState(false)
+  const [localError, setLocalError] = useState('')
+  const go = async () => {
+    setLocalError('')
+    preloadGoogleAuth()
+    try {
+      const token = await requestIdentityToken()
+      const ok = await license.login(token, code)
+      if (ok) setCode('')
+    } catch (e) {
+      setLocalError(e instanceof Error && e.message ? e.message : 'Gagal masuk ke Google.')
+    }
+  }
+  const error = localError || s.error
   return (
-    <form
-      className="space-y-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void license.activate(code).then((ok) => ok && setCode(''))
-      }}
-    >
-      <Field label="Kode lisensi" htmlFor="license-code" {...(s.error ? { error: s.error } : {})}>
-        <TextInput
-          id="license-code"
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="SPK-XXXX-XXXX-XXXX"
-          autoCapitalize="characters"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="font-mono tracking-wider"
-        />
-      </Field>
-      <Button type="submit" full icon={<KeyRound size={18} />} disabled={s.busy || code.trim().length < 12}>
+    <div className="space-y-3">
+      <Button type="button" full icon={<LogIn size={18} />} disabled={s.busy} onClick={() => void go()}>
         {s.busy ? 'Memeriksa…' : submitLabel}
       </Button>
-      {s.offerTransfer && (
-        <Card className="!bg-peach/60">
-          <p className="text-sm">
-            Kode ini sedang aktif di <b>{s.offerTransfer.takenBy ?? 'perangkat lain'}</b>. Satu lisensi hanya untuk satu perangkat. Pindahkan ke perangkat ini? Perangkat lama akan berhenti bisa menambah data.
-          </p>
-          <Button type="button" variant="soft" full className="mt-3" disabled={s.busy} onClick={() => void license.activate(s.offerTransfer!.code, 'transfer')}>
-            Pindahkan ke Perangkat Ini
-          </Button>
-        </Card>
+      {error && <p role="alert" className="text-sm text-expense">{error}</p>}
+      {showCode ? (
+        <Field label="Kode lisensi (jika diberi penjual)" htmlFor="license-code">
+          <TextInput id="license-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="SPK-XXXX-XXXX-XXXX" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} className="font-mono tracking-wider" />
+        </Field>
+      ) : (
+        <button type="button" className="press w-full text-center text-sm font-semibold text-accent" onClick={() => setShowCode(true)}>Punya kode lisensi?</button>
       )}
-    </form>
+    </div>
   )
 }
 
@@ -55,15 +49,15 @@ function ActivationScreen() {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-5 py-10">
       <div className="flex flex-col items-center gap-3 text-center">
         <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-16 w-16 rounded-2xl" />
-        <h1 className="text-2xl font-extrabold tracking-tight text-accent">Aktifkan S-pocket</h1>
-        <p className="text-sm text-muted">Masukkan kode lisensi dari penjual. Cukup sekali; setelah itu aplikasi tetap jalan tanpa internet.</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-accent">Masuk ke S-pocket</h1>
+        <p className="text-sm text-muted">Masuk dengan akun Google yang didaftarkan ke penjual. Setelah itu aplikasi tetap jalan tanpa internet.</p>
       </div>
       <Card>
-        <CodeForm />
+        <GoogleLoginForm />
       </Card>
       <p className="flex items-start gap-2 text-xs text-muted">
         <ShieldCheck size={16} className="mt-0.5 shrink-0" />
-        Datamu tetap di perangkatmu dan Google Drive milikmu sendiri. Server lisensi hanya mencatat kode dan nama perangkat.
+        Datamu tetap di perangkatmu dan Google Drive milikmu sendiri. Server lisensi hanya mencatat email, kode, dan nama perangkat.
       </p>
     </main>
   )

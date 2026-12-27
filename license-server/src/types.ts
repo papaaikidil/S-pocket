@@ -15,11 +15,14 @@ export interface LicenseRow {
   last_seen: number | null
   last_transfer_at: number | null
   note: string | null
+  /** Email Google pemilik lisensi (huruf kecil). Null = lisensi berbasis kode yang belum dipasangkan. */
+  email: string | null
 }
 
 /** Penyimpanan lisensi. Implementasi produksi memakai D1; tes memakai memori. */
 export interface Store {
   get(code: string): Promise<LicenseRow | null>
+  getByEmail(email: string): Promise<LicenseRow | null>
   insert(rows: LicenseRow[]): Promise<void>
   update(code: string, patch: Partial<Omit<LicenseRow, 'code'>>): Promise<void>
   list(limit: number): Promise<LicenseRow[]>

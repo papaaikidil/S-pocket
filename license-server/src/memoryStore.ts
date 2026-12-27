@@ -7,6 +7,10 @@ export class MemoryStore implements Store {
     const r = this.rows.get(code)
     return r ? { ...r } : null
   }
+  async getByEmail(email: string) {
+    const r = [...this.rows.values()].filter((x) => x.email === email).sort((a, b) => b.created_at - a.created_at)[0]
+    return r ? { ...r } : null
+  }
   async insert(rows: LicenseRow[]) {
     rows.forEach((r) => this.rows.set(r.code, { ...r }))
   }

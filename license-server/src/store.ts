@@ -1,12 +1,16 @@
 import type { D1Database, LicenseRow, Store } from './types'
 
-const COLUMNS = ['plan', 'status', 'duration_days', 'created_at', 'activated_at', 'expires_at', 'device_id', 'device_name', 'last_seen', 'last_transfer_at', 'note'] as const
+const COLUMNS = ['plan', 'status', 'duration_days', 'created_at', 'activated_at', 'expires_at', 'device_id', 'device_name', 'last_seen', 'last_transfer_at', 'note', 'email'] as const
 
 export class D1Store implements Store {
   constructor(private db: D1Database) {}
 
   get(code: string) {
     return this.db.prepare('SELECT * FROM licenses WHERE code = ?').bind(code).first<LicenseRow>()
+  }
+
+  getByEmail(email: string) {
+    return this.db.prepare('SELECT * FROM licenses WHERE email = ? ORDER BY created_at DESC LIMIT 1').bind(email).first<LicenseRow>()
   }
 
   async insert(rows: LicenseRow[]) {

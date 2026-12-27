@@ -17,6 +17,13 @@ Worker kecil di Cloudflare + database D1 (gratis). Hanya menyimpan: kode lisensi
 
 Alternatif lewat terminal: `npx wrangler d1 create`, `d1 execute --file=schema.sql`, `secret put ADMIN_TOKEN`, `deploy`. Kunci privat juga boleh dipasang manual lewat secret `LICENSE_PRIVATE_JWK` (buat dengan `node scripts/gen-keys.mjs`).
 
+## Login Gmail (lisensi terikat email)
+Pembeli masuk dengan akun Google (scope `openid email`, tanpa izin Drive). Server memverifikasi email lewat Google, lalu mencari lisensi atas email itu.
+- **Penjual**: di halaman admin isi kolom *Email Gmail pembeli* lalu Buat Kode; lisensi langsung terikat ke email itu. Kode biasa tetap bisa dibuat; pembeli memasukkannya sekali saat login dan kode itu terpasang ke emailnya.
+- **Satu akun = satu perangkat aktif.** Login di HP baru memindahkan lisensi (jeda 1 jam); HP lama menjadi baca-saja.
+- **Database lama**: jalankan sekali di Console D1: `ALTER TABLE licenses ADD COLUMN email TEXT;` lalu `CREATE INDEX IF NOT EXISTS idx_licenses_email ON licenses (email);`
+- Aplikasi memberlakukan lisensi hanya bila `LICENSE_ENABLED` = true (`src/config.ts` atau `VITE_LICENSE_ENABLED=true`).
+
 ## API admin
 Ada juga halaman admin siap pakai di alamat utama worker (`/`) untuk membuat, mencabut, dan memperpanjang kode dari HP. API-nya:
 
@@ -32,7 +39,7 @@ Semua memakai header `Authorization: Bearer <ADMIN_TOKEN>`.
 | `POST /admin/licenses/KODE/reset-device` | Bebaskan dari perangkat (pembeli ganti HP tanpa bisa melepas sendiri) |
 
 ## API aplikasi
-`POST /v1/activate`, `/v1/refresh`, `/v1/transfer` (pindah perangkat, jeda 24 jam), `/v1/release`.
+`POST /v1/login` (Google), `/v1/activate`, `/v1/refresh`, `/v1/transfer` (pindah perangkat, jeda 24 jam), `/v1/release`.
 
 ## Keamanan
 - Kunci PRIVATE hanya ada di secret Cloudflare. Kunci PUBLIC di aplikasi hanya bisa memeriksa tanda tangan.

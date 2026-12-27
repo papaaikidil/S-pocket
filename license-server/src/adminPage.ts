@@ -13,7 +13,7 @@ button{background:#8d4654;color:#fff;border:0;font-weight:600}button.s{backgroun
 <div id="app" hidden>
 <div class="card"><b>Buat kode baru</b>
 <select id="plan"><option value="monthly">Bulanan (30 hari)</option><option value="yearly">Tahunan (365 hari)</option><option value="lifetime">Seumur hidup</option></select>
-<input id="note" placeholder="Catatan, mis. nama pembeli (opsional)" maxlength="120"><button id="mk">Buat Kode</button><div id="made" class="code"></div></div>
+<input id="em" type="email" placeholder="Email Gmail pembeli (kosongkan untuk kode biasa)" autocapitalize="off" autocorrect="off" spellcheck="false"><input id="note" placeholder="Catatan, mis. nama pembeli (opsional)" maxlength="120"><button id="mk">Buat Kode</button><div id="made" class="code"></div></div>
 <div class="card"><b>Kunci publik untuk aplikasi</b><div class="m">Salin sekali ke pengaturan aplikasi.</div><button class="s" id="pk">Tampilkan</button><div id="pkv" class="m" style="word-break:break-all;margin-top:8px"></div></div>
 <div class="card"><b>Daftar lisensi</b><div id="list"></div></div>
 </div>
@@ -23,12 +23,12 @@ const api=async(p,o={})=>{const r=await fetch(p,{...o,headers:{Authorization:'Be
 const fmt=m=>m?new Date(m).toLocaleDateString('id-ID'):'-';
 const PL={monthly:'Bulanan',yearly:'Tahunan',lifetime:'Seumur hidup'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function load(){const d=await api('/admin/licenses');$('list').innerHTML=d.licenses.map(l=>'<div class="row"><div class="code">'+esc(l.code)+'<span class="tag'+(l.status==='revoked'?' bad':'')+'">'+(l.status==='revoked'?'dicabut':PL[l.plan])+'</span></div><div class="m">'+(l.device_name?'Perangkat: '+esc(l.device_name):'Belum diaktifkan')+' · sampai '+(l.activated_at?(l.expires_at?fmt(l.expires_at):'selamanya'):'-')+(l.note?' · '+esc(l.note):'')+'</div><div>'+
+async function load(){const d=await api('/admin/licenses');$('list').innerHTML=d.licenses.map(l=>'<div class="row"><div class="code">'+esc(l.code)+'<span class="tag'+(l.status==='revoked'?' bad':'')+'">'+(l.status==='revoked'?'dicabut':PL[l.plan])+'</span></div><div class="m">'+(l.email?esc(l.email)+' · ':'')+(l.device_name?'Perangkat: '+esc(l.device_name):'Belum diaktifkan')+' · sampai '+(l.activated_at?(l.expires_at?fmt(l.expires_at):'selamanya'):'-')+(l.note?' · '+esc(l.note):'')+'</div><div>'+
 (l.status==='revoked'?'<button class="s" data-a="restore" data-c="'+l.code+'">Pulihkan</button>':'<button class="s" data-a="revoke" data-c="'+l.code+'">Cabut</button>')+
 '<button class="s" data-a="reset-device" data-c="'+l.code+'">Reset perangkat</button><button class="s" data-a="extend" data-c="'+l.code+'">Perpanjang</button></div></div>').join('')||'<div class="m">Belum ada.</div>'}
 $('sh').onchange=()=>{$('tok').type=$('sh').checked?'text':'password'};
 $('go').onclick=async()=>{T=$('tok').value.trim();try{await load();$('login').hidden=true;$('app').hidden=false}catch(e){$('lerr').textContent=e.message}};
-$('mk').onclick=async()=>{try{const d=await api('/admin/licenses',{method:'POST',body:JSON.stringify({plan:$('plan').value,count:1,note:$('note').value})});$('made').textContent=d.licenses[0].code;$('note').value='';await load()}catch(e){$('made').textContent=e.message}};
+$('mk').onclick=async()=>{try{const d=await api('/admin/licenses',{method:'POST',body:JSON.stringify({plan:$('plan').value,count:1,note:$('note').value,email:$('em').value})});$('made').textContent=d.licenses[0].email?('Lisensi untuk '+d.licenses[0].email):d.licenses[0].code;$('note').value='';$('em').value='';await load()}catch(e){$('made').textContent=e.message}};
 $('pk').onclick=async()=>{try{$('pkv').textContent=(await api('/admin/public-key')).publicKey}catch(e){$('pkv').textContent=e.message}};
 $('list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,c=b.dataset.c;let body={};if(a==='extend'){const n=parseInt(prompt('Tambah berapa hari?','30'),10);if(!n)return;body={days:n}}else if(!confirm('Yakin: '+b.textContent+' untuk '+c+'?'))return;try{await api('/admin/licenses/'+c+'/'+a,{method:'POST',body:JSON.stringify(body)});await load()}catch(x){alert(x.message)}};
 </script></body></html>`

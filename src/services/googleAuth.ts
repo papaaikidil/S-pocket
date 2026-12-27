@@ -225,3 +225,24 @@ const kv = (() => {
 })()
 
 export const googleAuth = createCodeAuth({ apiBase: OAUTH_API, ...(kv ? { store: kv } : {}), requestCode: requestGoogleCode, fallback: tokenModelAuth })
+
+/** Masuk untuk lisensi: hanya identitas (openid + email), tanpa izin ke Drive. Token berlaku sebentar dan dikirim ke server lisensi untuk diverifikasi. */
+export async function requestIdentityToken(): Promise<string> {
+  const oauth2 = await loadGis()
+  return new Promise<string>((resolve, reject) => {
+    const client = oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: 'openid email',
+      callback: (r) => {
+        if (r.access_token) resolve(r.access_token)
+        else reject(new AuthError(r.error === 'access_denied' ? 'Izin ditolak.' : 'Gagal masuk ke Google.', r.error === 'access_denied' ? 'cancelled' : 'failed'))
+      },
+      error_callback: (e) => {
+        if (e.type === 'popup_closed') reject(new AuthError('Jendela login ditutup.', 'cancelled'))
+        else if (e.type === 'popup_failed_to_open') reject(new AuthError('Popup login diblokir browser.', 'blocked'))
+        else reject(new AuthError('Gagal masuk ke Google.', 'failed'))
+      },
+    })
+    client.requestAccessToken({ prompt: 'select_account' })
+  })
+}
